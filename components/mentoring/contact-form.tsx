@@ -71,7 +71,7 @@ import { DraftRecovery } from "./draft-recovery";
 import { RecoveredDraft } from "./recovered-draft";
 import { AssignmentEditor } from "./participant-forms";
 import { AppointmentReviewWarning } from "./contact-corrections";
-import { canScheduleContact, contactEditAccess, contactResourceLocked } from "./contact-correction-state";
+import { canScheduleContact, contactEditAccess, contactFormMode, contactResourceLocked } from "./contact-correction-state";
 import { contactInputIssues, focusFormIssue, operationalCommandIssue, operationalFieldName } from "./operational-form-state";
 
 export function ContactFormView({
@@ -88,6 +88,7 @@ export function ContactFormView({
   const view = snapshot.participants.find(
     ({ participant }) => participant.id === participantId,
   );
+  const mode = view && contactFormMode(snapshot.actor, view, snapshot.staff, now);
 
   return (
     <>
@@ -157,26 +158,26 @@ export function ContactFormView({
         </CardContent>
       </Card>
       {view &&
-        (!contactEditAccess(snapshot.actor, view, now) ? (
+        (mode === "read_only" ? (
           <Alert>
             <CircleAlertIcon />
             <AlertTitle>הכרטיס זמין לצפייה בלבד</AlertTitle>
             <AlertDescription>ההרשאה בחשבון שלך אינה מאפשרת לתעד קשר בכרטיס הזה.</AlertDescription>
           </Alert>
-        ) : view.participant.lifecycle !== "active" ? (
+        ) : mode === "inactive" ? (
           <Alert>
             <CircleAlertIcon />
             <AlertTitle>הליווי בכרטיס אינו פעיל</AlertTitle>
             <AlertDescription>אפשר לתעד קשר חדש אחרי שההנהלה תחזיר את הכרטיס לליווי פעיל.</AlertDescription>
           </Alert>
-        ) : view.assignment ? (
+        ) : mode === "report" ? (
           <ContactFields key={view.participant.id} view={view} />
         ) : (
           <Alert>
             <CircleAlertIcon />
             <AlertTitle>לפני התיעוד יש לשייך חונך/ת אחראי/ת</AlertTitle>
             <AlertDescription>
-              <p>השיוך מגדיר מי אחראים לליווי ומתחיל את המעקב השבועי.</p>
+              <p>לאחר שיוך לחונך או לחונכת אפשר לתעד קשר ולעדכן את המעקב בכרטיס החניכה.</p>
               <div className="mt-3">
                 <AssignmentEditor view={view} />
               </div>

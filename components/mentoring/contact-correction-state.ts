@@ -12,6 +12,8 @@ import {
   type StaffMember,
 } from "../../lib/mentoring/domain";
 import { planContactRevision } from "../../lib/mentoring/features/contacts/policy";
+import type { ParticipantView, StaffProfile } from "../../lib/mentoring/contracts";
+import { assignmentScope } from "./participant-form-state";
 
 interface ContactPermissionView {
   readonly participant: Participant;
@@ -55,6 +57,21 @@ export function contactEditAccess(
     [],
     now,
   );
+}
+
+export function contactFormMode(
+  actor: StaffProfile,
+  view: ParticipantView,
+  staff: readonly StaffProfile[],
+  now: string | Date,
+): "read_only" | "inactive" | "assign" | "report" {
+  if (contactEditAccess(actor, view, now)) {
+    if (!canScheduleContact(view)) return "inactive";
+    return view.assignment ? "report" : "assign";
+  }
+  // The server grants initial assignment separately from editing the card.
+  if (view.canAssignInitial === true && !view.assignment && assignmentScope(actor, view, staff).canAssign) return "assign";
+  return "read_only";
 }
 
 /** A field lock does not disable unrelated participant actions. */

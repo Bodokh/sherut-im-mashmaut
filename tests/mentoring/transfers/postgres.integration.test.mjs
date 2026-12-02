@@ -20,6 +20,7 @@ test("real PostgreSQL mentee initial assignments, coordinator transfer requests,
   const { getWorkspace } = await import("../../../lib/mentoring/server/repository.ts");
   const { getDatabasePool } = await import("../../../lib/mentoring/server/db.ts");
   const { dispatchTransferRequestEmails } = await import("../../../lib/mentoring/features/transfers/email.ts");
+  const { contactFormMode } = await import("../../../components/mentoring/contact-correction-state.ts");
 
   const database = new Pool({
     connectionString: process.env.MENTORING_DATABASE_URL_UNPOOLED ?? process.env.MENTORING_DATABASE_URL,
@@ -161,6 +162,8 @@ test("real PostgreSQL mentee initial assignments, coordinator transfer requests,
     const coordUnassignedView = coordBWorkspace.participants.find((v) => v.participant.id === menteeForCoordinatorB);
     assert.ok(coordUnassignedView, "Coordinator should see active unassigned mentee created by CEO");
     assert.equal(coordUnassignedView.canAssignInitial, true);
+    assert.deepEqual(coordUnassignedView.allowedActions, ["view"]);
+    assert.equal(contactFormMode(coordBWorkspace.actor, coordUnassignedView, coordBWorkspace.staff, coordBWorkspace.serverTime), "assign");
 
     // Mentor cannot assign an unassigned mentee to a different mentor
     denied(await run(mentorA1, {
@@ -226,6 +229,10 @@ test("real PostgreSQL mentee initial assignments, coordinator transfer requests,
     const stateAfterCoordAssign = await participantState(menteeForCoordinatorB);
     assert.equal(stateAfterCoordAssign.assignment.mentor_id, mentorB1.id);
     assert.equal(stateAfterCoordAssign.assignment.coordinator_id, coordinatorB.id);
+    const assignedWorkspace = await getWorkspace(coordinatorB.authUserId, coordinatorB.email);
+    const assignedView = assignedWorkspace.participants.find((view) => view.participant.id === menteeForCoordinatorB);
+    assert.ok(assignedView);
+    assert.equal(contactFormMode(assignedWorkspace.actor, assignedView, assignedWorkspace.staff, assignedWorkspace.serverTime), "report");
   });
 
   await t.test("already-assigned mentee (Dina) cannot be directly reassigned by mentors or coordinators; transfers require holding coordinator approval", async () => {
