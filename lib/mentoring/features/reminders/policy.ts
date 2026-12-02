@@ -95,7 +95,7 @@ export function planReminderOccurrences(view: ParticipantView, settings: Organiz
   return occurrences;
 }
 
-/** Staff recipient addresses only; a mentee phone must never become a destination. */
+/** Normalize an Israeli mobile address. Automated reminders independently restrict their recipients to staff. */
 export function normalizeStaffMobile(phone: string | null): string | null {
   if (phone == null || !/^[+\d\s().-]+$/.test(phone)) return null;
   const compact = phone.replace(/[\s().-]/g, "");

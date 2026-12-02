@@ -4,6 +4,8 @@ import { contactCommandSchemas } from "./features/contacts/schema";
 import { authorityCommandSchemas } from "./features/authority/schema";
 import { oversightCommandSchemas } from "./features/oversight/schema";
 import { trackingCommandSchemas } from "./features/tracking/schema";
+import { normalizeStaffMobile } from "./features/reminders/policy";
+import { MAX_STAFF_SMS_RECIPIENTS, staffSmsRecipientKey } from "./features/staff-messages/contracts";
 import { transferCommandSchemas } from "./features/transfers/schema";
 import { booleanSchema, contactMethodSchema, contactOutcomeSchema, dateTimeSchema, emailSchema, manualColorSchema, notesSchema, operationIdSchema, phoneSchema, recordIdSchema, staffNameSchema, staffRoleSchema, strictObjectError, textSchema, versionSchema } from "./validation-fields";
 
@@ -16,6 +18,18 @@ const fields = z.strictObject({
   profileNotes: textSchema("הערות לפרופיל", 20_000).nullable().optional(),
 }, strictObjectError);
 const operation = { operationId: operationIdSchema };
+const smsMobileError = "יש להזין מספר נייד ישראלי תקין, למשל 050-123-4567.";
+const smsMobileSchema = z.string({ error: smsMobileError }).max(40, { error: smsMobileError }).transform((value, context) => {
+  const phone = normalizeStaffMobile(value);
+  if (phone) return phone;
+  context.addIssue({ code: "custom", message: smsMobileError });
+  return z.NEVER;
+});
+const smsRecipientSchema = z.union([
+  z.strictObject({ staffId: recordIdSchema, expectedVersion: versionSchema }, strictObjectError),
+  z.strictObject({ participantId: recordIdSchema, expectedVersion: versionSchema }, strictObjectError),
+  z.strictObject({ phone: smsMobileSchema }, strictObjectError),
+], { error: "יש לבחור נמען מהרשימה או להזין מספר נייד ישראלי תקין." });
 
 /** This module is shared by browser forms and the authoritative server boundary. */
 export const commandSchema = z.discriminatedUnion("type", [
@@ -26,10 +40,13 @@ export const commandSchema = z.discriminatedUnion("type", [
   ...transferCommandSchemas,
   z.strictObject({
     ...operation, type: z.literal("send_staff_sms"), message: textSchema("תוכן ההודעה", 1_000, 1),
-    recipients: z.array(z.strictObject({ staffId: recordIdSchema, expectedVersion: versionSchema }, strictObjectError), { error: "יש לבחור נמענים מרשימת הצוות." })
+    recipients: z.array(smsRecipientSchema, { error: "יש לבחור נמענים או להזין מספר נייד." })
       .min(1, { error: "יש לבחור לפחות נמען אחד." })
-      .max(500, { error: "אפשר לבחור עד 500 נמענים בשליחה אחת." })
-      .refine((recipients) => recipients.every((recipient, index) => index === 0 || recipients[index - 1].staffId < recipient.staffId), { error: "יש לבחור כל נמען פעם אחת ולמיין את הרשימה לפי המזהה." }),
+      .max(MAX_STAFF_SMS_RECIPIENTS, { error: `אפשר לבחור עד ${MAX_STAFF_SMS_RECIPIENTS} נמענים בשליחה אחת.` })
+      .refine((recipients) => {
+        const keys = recipients.map(staffSmsRecipientKey);
+        return keys.every((key, index) => index === 0 || keys[index - 1] < key);
+      }, { error: "יש לבחור כל נמען פעם אחת ולבדוק מחדש את הרשימה." }),
   }, strictObjectError),
   z.strictObject({ ...operation, type: z.literal("evaluate_reminders"), afterParticipantId: recordIdSchema.nullable().optional() }, strictObjectError),
   z.strictObject({ ...operation, type: z.literal("create_staff"), fields: z.strictObject({

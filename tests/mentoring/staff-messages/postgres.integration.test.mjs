@@ -12,7 +12,8 @@ test("manual staff SMS keeps recipient authority and a single durable handoff", 
   assert.ok(process.execArgv.includes("--conditions=react-server"));
   assert.ok(process.env.MENTORING_DATABASE_URL);
   const { staffFromRow } = await import("../../../lib/mentoring/server/repository.ts");
-  const { createStaffSmsBatch, loadStaffSmsBatches } = await import("../../../lib/mentoring/features/staff-messages/server.ts");
+  const { staffSmsRecipientKey } = await import("../../../lib/mentoring/features/staff-messages/contracts.ts");
+  const { createStaffSmsBatch, loadStaffSmsBatches, purgeParticipantStaffSms } = await import("../../../lib/mentoring/features/staff-messages/server.ts");
   const { claimStaffSms, expireStaffSmsLeases, recordStaffSmsResult, runStaffSmsDispatcher } = await import("../../../lib/mentoring/features/staff-messages/dispatcher.ts");
   const database = new Pool({ connectionString: process.env.MENTORING_DATABASE_URL_UNPOOLED ?? process.env.MENTORING_DATABASE_URL, max: 5 });
   const organizationId = randomUUID();
@@ -36,14 +37,14 @@ test("manual staff SMS keeps recipient authority and a single durable handoff", 
   t.after(async () => {
     try {
       await transaction(async (client) => {
-        for (const table of ["staff_sms_deliveries", "staff_sms_batches", "operations", "memberships"]) {
+        for (const table of ["staff_sms_deliveries", "staff_sms_batches", "operations", "participants", "resource_ids", "memberships"]) {
           await client.query(`DELETE FROM mentoring.${table} WHERE organization_id=ANY($1::uuid[])`, [[organizationId, otherOrganizationId]]);
         }
         await client.query("DELETE FROM mentoring.organizations WHERE id=ANY($1::uuid[])", [[organizationId, otherOrganizationId]]);
       });
     } finally { await database.end(); }
   });
-  assert.ok((await database.query("SELECT to_regclass('mentoring.staff_sms_deliveries') AS name")).rows[0].name, "Apply migration 010 to the isolated development database first.");
+  assert.ok((await database.query("SELECT to_regclass('mentoring.staff_sms_deliveries_participants_idx') AS name")).rows[0].name, "Apply migration 018 to the isolated development database first.");
   await database.query("INSERT INTO mentoring.organizations(id,name) VALUES($1,'Manual SMS integration fixture'),($2,'Other manual SMS fixture')", [organizationId, otherOrganizationId]);
 
   async function member(role = "mentor", phone = "0501234567", overrides = {}) {
@@ -51,8 +52,30 @@ test("manual staff SMS keeps recipient authority and a single durable handoff", 
     return staffFromRow((await database.query(`INSERT INTO mentoring.memberships(id,organization_id,display_name,role,phone,active,sms_muted)
       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`, [id, overrides.organizationId ?? organizationId, `Fixture ${role} ${id.slice(0, 8)}`, role, phone, overrides.active ?? true, overrides.smsMuted ?? false])).rows[0]);
   }
+  async function participant(actor, phone, lifecycle = "active") {
+    const participantId = randomUUID();
+    const displayName = `Fixture mentee ${participantId.slice(0, 8)}`;
+    await transaction(async (client) => {
+      await client.query("INSERT INTO mentoring.resource_ids(id,organization_id,kind) VALUES($1,$2,'participant')", [participantId, actor.organizationId]);
+      await client.query("INSERT INTO mentoring.participants(id,organization_id,display_name,phone,lifecycle,created_by) VALUES($1,$2,$3,$4,$5,$6)",
+        [participantId, actor.organizationId, displayName, phone, lifecycle, actor.id]);
+    });
+    return { participantId, expectedVersion: 1, displayName };
+  }
+
+  async function purge(actor, target) {
+    return transaction(async (client) => {
+      const args = [actor.organizationId, target.participantId];
+      await client.query("SELECT id FROM mentoring.participants WHERE organization_id=$1 AND id=$2 FOR UPDATE", args);
+      const blocker = await purgeParticipantStaffSms(client, ...args);
+      if (!blocker) await client.query("DELETE FROM mentoring.participants WHERE organization_id=$1 AND id=$2", args);
+      return blocker;
+    });
+  }
   async function batch(actor, recipients, transport = accepted) {
-    const command = { type: "send_staff_sms", operationId: randomUUID(), message: "בדיקת צוות", recipients: recipients.map((staff) => ({ staffId: staff.id, expectedVersion: staff.version })).sort((a, b) => a.staffId.localeCompare(b.staffId)) };
+    const command = { type: "send_staff_sms", operationId: randomUUID(), message: "בדיקת צוות", recipients: recipients.map((target) => "id" in target ? { staffId: target.id, expectedVersion: target.version } :
+      "participantId" in target ? { participantId: target.participantId, expectedVersion: target.expectedVersion } : target)
+      .sort((a, b) => staffSmsRecipientKey(a).localeCompare(staffSmsRecipientKey(b))) };
     return transaction(async (client) => {
       const result = await createStaffSmsBatch(client, actor, command, now, transport);
       await client.query("INSERT INTO mentoring.operations(organization_id,actor_id,operation_id,payload_hash,response) VALUES($1,$2,$3,$4,$5::jsonb)", [actor.organizationId, actor.id, command.operationId, "0".repeat(64), JSON.stringify({ ok: true, staffSmsBatchId: result.batchId })]);
@@ -103,6 +126,87 @@ test("manual staff SMS keeps recipient authority and a single durable handoff", 
     assert.equal(claim.recipient, "+972501234567");
     await transaction((client) => recordStaffSmsResult(client, claim, { state: "provider_accepted", providerReference: "shared-test" }, now));
     assert.equal((await delivery(queued.id)).state, "provider_accepted");
+  });
+
+  await t.test("staff, an active mentee and a manual number can share one delivery", async () => {
+    const ceo = await member("ceo");
+    const mentor = await member("mentor", "050-813-4567");
+    const mentee = await participant(ceo, "+972508134567");
+    const result = await batch(ceo, [mentor, mentee, { phone: "0508134567" }, { phone: "0528134567" }]);
+    assert.equal(result.recipientCount, 4);
+    assert.equal(result.deliveryCount, 2);
+    const queued = await deliveries(result.batchId);
+    const shared = queued.find((row) => row.destination === "+972508134567");
+    assert.deepEqual(shared.recipient_staff_ids, [mentor.id]);
+    assert.deepEqual(shared.recipient_participant_ids, [mentee.participantId]);
+    assert.deepEqual(shared.recipient_names, [mentor.displayName], "Mentee names are resolved from their records instead of copied.");
+    assert.equal(shared.has_manual_recipient, true);
+    const view = (await transaction((client) => loadStaffSmsBatches(client, ceo))).find((item) => item.id === result.batchId);
+    const diagnostics = view.deliveries.find((item) => item.id === shared.id);
+    assert.deepEqual(diagnostics.recipientParticipantIds, [mentee.participantId]);
+    assert.deepEqual(diagnostics.recipientNames, [mentor.displayName, mentee.displayName, "מספר ידני ••••4567"]);
+    assert.doesNotMatch(JSON.stringify(view), /972508134567|972528134567/);
+    for (const target of queued) {
+      const claim = await transaction((client) => claimStaffSms(client, organizationId, target.id, now, accepted));
+      assert.equal(claim.recipient, target.destination);
+      await transaction((client) => recordStaffSmsResult(client, claim, { state: "provider_accepted", providerReference: "mixed-batch" }, now));
+    }
+  });
+
+  await t.test("mentee delivery requires a current active in-organization card with a valid mobile", async () => {
+    const ceo = await member("ceo");
+    const foreignCeo = await member("ceo", "0501234567", { organizationId: otherOrganizationId });
+    const stale = await participant(ceo, "050-123-4567");
+    await database.query("UPDATE mentoring.participants SET version=2 WHERE id=$1", [stale.participantId]);
+    const invalid = [stale, await participant(ceo, null), await participant(ceo, "031234567"), await participant(ceo, "0501234567", "paused"), await participant(foreignCeo, "0501234567")];
+    for (const target of invalid) await assert.rejects(batch(ceo, [target]), isDomainFailure);
+    await assert.rejects(batch(ceo, [{ phone: "+12025550123" }]), isDomainFailure);
+    for (const change of ["phone", "lifecycle"]) {
+      const mentee = await participant(ceo, "0508134567");
+      const message = await batch(ceo, [mentee]);
+      const [queued] = await deliveries(message.batchId);
+      await database.query("UPDATE mentoring.participants SET phone=$2,lifecycle=$3,version=version+1 WHERE id=$1",
+        [mentee.participantId, change === "phone" ? "0528134567" : "0508134567", change === "lifecycle" ? "paused" : "active"]);
+      assert.equal(await transaction((client) => claimStaffSms(client, organizationId, queued.id, now, accepted)), null);
+      assert.equal((await delivery(queued.id)).reason, "recipient_ineligible");
+    }
+  });
+
+  await t.test("purge guards in-flight sends and removes only recipient data linked to the card", async () => {
+    const ceo = await member("ceo");
+    const mentee = await participant(ceo, "0508134567");
+    const sole = await batch(ceo, [mentee]);
+    const shared = await batch(ceo, [mentee, { phone: "+972508134567" }]);
+    const [claimedSole] = await deliveries(sole.batchId);
+    const [queuedShared] = await deliveries(shared.batchId);
+    const claim = await transaction((client) => claimStaffSms(client, organizationId, claimedSole.id, now, accepted));
+    assert.ok(claim);
+    assert.equal(await purge(ceo, mentee), "dispatching");
+    await transaction((client) => recordStaffSmsResult(client, claim, { state: "uncertain" }, now));
+    assert.equal(await purge(ceo, mentee), "uncertain");
+    assert.equal((await delivery(queuedShared.id)).recipient_participant_ids[0], mentee.participantId);
+
+    await transaction((client) => recordStaffSmsResult(client, claim, { state: "provider_accepted", providerReference: "known-after-investigation" }, now));
+    assert.equal(await purge(ceo, mentee), null);
+    assert.deepEqual(await deliveries(sole.batchId), []);
+    const purged = (await transaction((client) => loadStaffSmsBatches(client, ceo))).find((item) => item.id === shared.batchId);
+    assert.equal(purged.recipientCount, 1);
+    assert.doesNotMatch(JSON.stringify(purged), new RegExp(mentee.participantId));
+    assert.deepEqual(purged.deliveries[0].recipientNames, ["מספר ידני ••••4567"]);
+    const manualClaim = await transaction((client) => claimStaffSms(client, organizationId, queuedShared.id, now, accepted));
+    assert.equal(manualClaim.recipient, "+972508134567");
+    await transaction((client) => recordStaffSmsResult(client, manualClaim, { state: "provider_accepted", providerReference: "manual-after-purge" }, now));
+  });
+
+  await t.test("simultaneous purges of two mentees in one batch leave no destination or message", async () => {
+    const ceo = await member("ceo");
+    const first = await participant(ceo, "0508134567");
+    const second = await participant(ceo, "0508134567");
+    const message = await batch(ceo, [first, second]);
+    assert.deepEqual(await Promise.all([purge(ceo, first), purge(ceo, second)]), [null, null]);
+    assert.deepEqual(await deliveries(message.batchId), []);
+    const history = await transaction((client) => loadStaffSmsBatches(client, ceo));
+    assert.equal(history.some((item) => item.id === message.batchId), false);
   });
 
   await t.test("a changed phone, muted recipient or revoked sender cancels without rerouting", async () => {

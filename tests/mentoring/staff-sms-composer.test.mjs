@@ -6,18 +6,30 @@ import { createHookRuntime } from "../../components/mentoring/test-hook-runtime.
 
 function elements(tree) {
   if (!tree || typeof tree !== "object") return [];
+  if (tree.type?.name === "RecipientGroup") return elements(tree.type(tree.props));
   return [tree, ...[tree.props?.children].flat(Infinity).flatMap(elements)];
 }
 function text(tree) {
   if (typeof tree === "string" || typeof tree === "number") return String(tree);
+  if (tree?.type?.name === "RecipientGroup") return text(tree.type(tree.props));
   return tree && typeof tree === "object" ? [tree.props?.children].flat(Infinity).map(text).join("") : "";
+}
+function mentee(id, fields = {}) {
+  return { participant: { id, displayName: id, organizationId: "org", lifecycle: "active", version: 2, phone: "0521234567", ...fields } };
 }
 function snapshot() {
   const actor = { id: "ceo", organizationId: "org", authUserId: "account", displayName: "Daniel", role: "ceo", active: true, version: 1, phone: "0501234567", smsMuted: false };
   const member = (id, fields = {}) => ({ ...actor, id, authUserId: id, displayName: id, role: "mentor", phone: "0521234567", ...fields });
   return { actor, staff: [actor, member("z-mentor"), member("a-shared"), member("missing", { phone: null }), member("invalid", { phone: "123" }), member("muted", { role: "ceo", smsMuted: true }), member("pending", { localPending: true }), member("inactive", { active: false })], participants: [], conflicts: [], staffSmsBatches: [] };
 }
-const normalize = (value) => /^05\d{8}$/.test(value ?? "") ? `+972${value.slice(1)}` : null;
+const staffGroup = "בחירת כל אנשי הצוות הזמינים";
+const menteeGroup = "בחירת כל החניכות הפעילות הזמינות";
+function normalize(value) {
+  const compact = (value ?? "").replace(/[\s().-]/g, "");
+  if (/^05\d{8}$/.test(compact)) return `+972${compact.slice(1)}`;
+  if (/^\+?9725\d{8}$/.test(compact)) return `+${compact.replace(/^\+/, "")}`;
+  return null;
+}
 
 function harness(t, initial = {}) {
   let runtime;
@@ -33,6 +45,10 @@ function harness(t, initial = {}) {
     if (id === "react") return react;
     if (id === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
     if (id.endsWith("/policy")) return { normalizeStaffMobile: normalize };
+    if (id.endsWith("/staff-messages/contracts")) return {
+      MAX_STAFF_SMS_RECIPIENTS: 500,
+      staffSmsRecipientKey: (recipient) => "staffId" in recipient ? `staff:${recipient.staffId}` : "participantId" in recipient ? `participant:${recipient.participantId}` : `phone:${recipient.phone}`,
+    };
     if (id === "./format") return { formatDateTime: (value) => value };
     if (id === "./common") return {
       roleNames: { ceo: "מנכ״ל", coordinator: "רכז/ת", mentor: "חונך/ת" }, InlineError: "InlineError", readableError: (error) => error.message,
@@ -57,16 +73,28 @@ function harness(t, initial = {}) {
   t.after(() => runtime?.unmount());
   const find = (predicate) => elements(runtime?.result).find(predicate);
   const button = (name) => find((item) => ["Button", "AlertDialogAction", "AlertDialogCancel"].includes(item.type) && text(item).includes(name));
+  async function selectGroup(label, checked = true) {
+    const checkbox = find((item) => item.props["aria-label"] === label);
+    assert.ok(checkbox, `Missing group checkbox: ${label}`);
+    checkbox.props.onChange({ target: { checked } });
+    await runtime.flush();
+  }
   return {
-    props, posts, render, button, find,
+    props, posts, render, button, find, selectGroup,
     get tree() { return runtime?.result ?? null; },
-    get checkboxes() { return elements(runtime?.result).filter((item) => item.type === "input"); },
+    get checkboxes() { return elements(runtime?.result).filter((item) => item.type === "input" && item.props.type === "checkbox"); },
     async flush() { await runtime?.flush(); },
     async fill() {
       find((item) => item.type === "Textarea").props.onChange({ target: { value: "Staff check" } });
-      find((item) => item.props["aria-label"] === "בחירת כל הנמענים הזמינים").props.onChange({ target: { checked: true } });
+      await selectGroup(staffGroup);
+    },
+    async typePhone(value) {
+      const input = find((item) => item.props.id === "staff-sms-phone" && ["input", "Input"].includes(item.type));
+      assert.ok(input, "Missing manual phone input");
+      input.props.onChange({ target: { value } });
       await runtime.flush();
     },
+    async addPhone() { button("הוספת מספר").props.onClick(); await runtime.flush(); },
     async review() { button("בדיקת ההודעה והנמענים").props.onClick(); await runtime.flush(); },
     async confirm() { button("שליחת SMS").props.onClick({ preventDefault() {} }); await runtime.flush(); },
   };
@@ -81,18 +109,90 @@ test("composer is available only to an active CEO", (t) => {
 
 test("select all includes only available staff and review deduplicates shared phones before any send", async (t) => {
   const view = harness(t);
-  assert.equal(view.checkboxes.length, 8, "inactive staff are omitted, unavailable active staff remain visible");
-  assert.equal(view.checkboxes.filter((item) => item.props.disabled).length, 4);
+  assert.equal(view.checkboxes.length, 9, "two group controls and seven active staff");
+  assert.equal(view.checkboxes.filter((item) => item.props.disabled).length, 5, "four unavailable staff and an empty mentee group");
   await view.fill(); await view.review();
   assert.equal(view.posts.length, 0);
   const dialog = view.find((item) => item.type === "AlertDialogContent");
-  assert.match(text(dialog), /3 אנשי צוות יקבלו הודעה ב־2 מספרי טלפון/);
+  assert.match(text(dialog), /3 נמענים נבחרו · 2 מספרי טלפון ייחודיים\./);
   assert.match(text(dialog), /Staff check/);
   await view.confirm();
   assert.equal(view.posts.length, 1);
   assert.deepEqual(view.posts[0].recipients, [{ staffId: "a-shared", expectedVersion: 1 }, { staffId: "ceo", expectedVersion: 1 }, { staffId: "z-mentor", expectedVersion: 1 }]);
   assert.equal(view.posts[0].message, "Staff check");
   assert.equal(Object.hasOwn(view.posts[0], "phone"), false, "destinations are resolved on the server");
+});
+
+test("group shortcuts keep selections independent and skip ineligible mentees", async (t) => {
+  const current = snapshot();
+  current.participants = [
+    mentee("active-shared"),
+    mentee("active-other", { phone: "+972531234567" }),
+    mentee("invalid-phone", { phone: "123" }),
+    mentee("missing-phone", { phone: null }),
+    mentee("unsaved", { localPending: true }),
+    mentee("paused", { lifecycle: "paused" }),
+    mentee("closed", { lifecycle: "closed" }),
+    mentee("deleted", { deletedAt: "2026-11-01T12:00:00Z" }),
+    mentee("different-organization", { organizationId: "other-org" }),
+  ];
+  const view = harness(t, { snapshot: current });
+  await view.fill();
+  await view.selectGroup(menteeGroup);
+  await view.selectGroup(staffGroup, false);
+  assert.equal(view.find((item) => item.props["aria-label"] === menteeGroup).props.checked, true);
+  await view.review();
+  assert.match(text(view.find((item) => item.type === "AlertDialogContent")), /2 נמענים נבחרו · 2 מספרי טלפון ייחודיים\./);
+  assert.equal(view.posts.length, 0);
+  await view.confirm();
+  assert.deepEqual(view.posts[0].recipients, [
+    { participantId: "active-other", expectedVersion: 2 },
+    { participantId: "active-shared", expectedVersion: 2 },
+  ]);
+});
+
+test("manual input requires a saved mobile and reviews canonical destinations across all recipient types", async (t) => {
+  const current = snapshot();
+  current.participants = [mentee("active-shared")];
+  const view = harness(t, { snapshot: current });
+  await view.fill();
+  await view.selectGroup(menteeGroup);
+  await view.typePhone("03-1234567");
+  await view.addPhone();
+  assert.equal(view.button("בדיקת ההודעה והנמענים").props.disabled, true);
+  assert.equal(view.posts.length, 0);
+  await view.typePhone("052-123 4567");
+  assert.equal(view.button("בדיקת ההודעה והנמענים").props.disabled, true, "the draft must be added before opening review");
+  await view.addPhone();
+  await view.typePhone("+972 52 1234567");
+  await view.addPhone();
+  // Clearing the duplicate draft is harmless whether the form clears it itself or keeps it for correction.
+  await view.typePhone("");
+  await view.typePhone("054-1234567");
+  await view.addPhone();
+  await view.review();
+  const dialog = view.find((item) => item.type === "AlertDialogContent");
+  assert.match(text(dialog), /6 נמענים נבחרו · 3 מספרי טלפון ייחודיים\./);
+  assert.match(text(dialog), /\+972541234567/);
+  assert.equal(view.posts.length, 0);
+  await view.confirm();
+  assert.equal(view.posts[0].recipients.length, 6);
+  assert.deepEqual(view.posts[0].recipients.filter((recipient) => "phone" in recipient).sort((a, b) => a.phone.localeCompare(b.phone)), [
+    { phone: "+972521234567" }, { phone: "+972541234567" },
+  ]);
+  assert.ok(view.posts[0].recipients.some((recipient) => recipient.participantId === "active-shared" && recipient.expectedVersion === 2));
+  assert.ok(view.posts[0].recipients.some((recipient) => recipient.staffId === "a-shared" && recipient.expectedVersion === 1));
+});
+
+test("a valid mobile outside the directory can be the sole recipient", async (t) => {
+  const view = harness(t);
+  view.find((item) => item.type === "Textarea").props.onChange({ target: { value: "Direct check" } });
+  await view.typePhone("054-1234567");
+  await view.addPhone();
+  await view.review();
+  assert.equal(view.posts.length, 0);
+  await view.confirm();
+  assert.deepEqual(view.posts[0].recipients, [{ phone: "+972541234567" }]);
 });
 
 test("cancel returns to editing without sending", async (t) => {
@@ -108,6 +208,21 @@ test("changed recipient versions invalidate the frozen review", async (t) => {
   const view = harness(t); await view.fill(); await view.review();
   const changed = structuredClone(view.props.snapshot); changed.staff[1].version += 1;
   view.render({ snapshot: changed }); await view.flush();
+  assert.equal(view.button("שליחת SMS").props.disabled, true);
+  await view.confirm();
+  assert.equal(view.posts.length, 0);
+});
+
+test("a mentee leaving the eligible cohort invalidates the frozen review", async (t) => {
+  const current = snapshot();
+  current.participants = [mentee("active-mentee")];
+  const view = harness(t, { snapshot: current });
+  await view.fill();
+  await view.selectGroup(menteeGroup);
+  await view.review();
+  const changed = structuredClone(current);
+  changed.participants[0].participant.lifecycle = "closed";
+  view.render({ snapshot: changed });
   assert.equal(view.button("שליחת SMS").props.disabled, true);
   await view.confirm();
   assert.equal(view.posts.length, 0);

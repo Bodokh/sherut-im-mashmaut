@@ -147,7 +147,9 @@ function withoutDeletedParticipants(snapshot: WorkspaceSnapshot, deleted: Readon
     conflicts: snapshot.conflicts.filter((conflict) => !deleted.has(conflict.participantId)),
     ...(snapshot.transferRequests ? { transferRequests: snapshot.transferRequests.filter((item) => !deleted.has(item.participantId)) } : {}),
     ...(snapshot.transferableParticipants ? { transferableParticipants: snapshot.transferableParticipants.filter((item) => !deleted.has(item.participantId)) } : {}),
-    ...(snapshot.reminders ? { reminders: snapshot.reminders.filter((reminder) => !deleted.has(reminder.participantId)) } : {}) };
+    ...(snapshot.reminders ? { reminders: snapshot.reminders.filter((reminder) => !deleted.has(reminder.participantId)) } : {}),
+    ...(snapshot.staffSmsBatches ? { staffSmsBatches: snapshot.staffSmsBatches.filter((batch) =>
+      !batch.deliveries.some((delivery) => delivery.recipientParticipantIds?.some((participantId) => deleted.has(participantId)))) } : {}) };
 }
 
 function draftReferencesParticipant(draft: DraftRecord, deleted: ReadonlySet<string>): boolean {

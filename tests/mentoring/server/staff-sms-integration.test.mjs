@@ -14,7 +14,7 @@ const staffId = randomUUID();
 const now = "2026-11-09T14:00:00.000Z";
 const command = (overrides = {}) => ({ type: "send_staff_sms", operationId: randomUUID(), message: "הודעה לצוות", recipients: [{ staffId, expectedVersion: 2 }], ...overrides });
 
-test("staff SMS schema accepts only reviewed staff IDs and a bounded message", () => {
+test("SMS schema preserves reviewed staff recipients and bounded messages", () => {
   const original = command();
   assert.deepEqual(parseCommand(original), { ok: true, command: original });
   assert.equal(parseCommand(command({ message: "  שלום  " })).command.message, "שלום");
@@ -26,6 +26,24 @@ test("staff SMS schema accepts only reviewed staff IDs and a bounded message", (
   const sorted = [staffId, actorId].sort().map((id) => ({ staffId: id, expectedVersion: 2 }));
   assert.equal(parseCommand(command({ recipients: sorted })).ok, true);
   assert.equal(parseCommand(command({ recipients: [...sorted].reverse() })).ok, false);
+});
+
+test("SMS schema normalizes manual destinations and validates reviewed mentee recipients", () => {
+  const participantId = randomUUID();
+  const recipients = [{ participantId, expectedVersion: 7 }, { phone: "050-123-4567" }, { staffId, expectedVersion: 2 }];
+  const value = command({ recipients });
+  const parsed = parseCommand(value);
+  assert.equal(parsed.ok, true, JSON.stringify(parsed));
+  assert.deepEqual(parsed.command.recipients, [recipients[0], { phone: "+972501234567" }, recipients[2]]);
+  for (const invalid of [
+    [...recipients].reverse(),
+    [{ phone: "+972501234567" }, { phone: "050-123-4567" }],
+    [{ phone: "03-123-4567" }],
+    [{ phone: "+12025550123" }],
+    [{ participantId }],
+    [{ participantId, expectedVersion: 7, phone: "050-123-4567" }],
+    [{ participantId, expectedVersion: 7 }, { participantId, expectedVersion: 8 }],
+  ]) assert.equal(parseCommand(command({ recipients: invalid })).ok, false, JSON.stringify(invalid));
 });
 
 process.env.MENTORING_DATABASE_URL = "postgres://unused:unused@localhost/unused";

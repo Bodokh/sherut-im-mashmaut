@@ -6,6 +6,7 @@ import type { CommandResult, MentoringCommand } from "../../contracts";
 import type { CommandContext } from "../../server/command-context";
 import type { AssignmentHistoryView, AuthorityCommand, AuthorityExtras, GrantView, ParticipantDeletionState, ParticipantLifecycle, ProtectionStateView } from "./contracts";
 import { CONTACT_PROTECTION_FIELDS, PARTICIPANT_PROTECTION_FIELDS } from "./schema";
+import { purgeParticipantStaffSms } from "../staff-messages/server";
 import { trackingSchemaState } from "../tracking/database-schema";
 import { transferSchemaState } from "../transfers/database-schema";
 import { rejectPendingParticipantTransfers } from "../transfers/server";
@@ -118,6 +119,9 @@ async function permanentlyDeleteParticipant(context: CommandContext, command: Ex
   const trackingSchema = await trackingSchemaState(client);
   const transferSchema = await transferSchemaState(client);
   if (trackingSchema === "partial" || transferSchema === "partial") return context.failure("not_configured", "לא ניתן להשלים מחיקה לצמיתות כרגע. יש לנסות שוב מאוחר יותר.");
+  const smsBlocker = await purgeParticipantStaffSms(client, actor.organizationId, command.participantId);
+  if (smsBlocker === "dispatching") return context.failure("conflict", "הודעת SMS לחניכה נמצאת בשליחה. יש להמתין לסיום השליחה לפני המחיקה.", "reminderDelivery");
+  if (smsBlocker === "uncertain") return context.failure("conflict", "מצב שליחת SMS לחניכה אינו ידוע. יש לברר את מצב השליחה מול ספק המסרונים לפני המחיקה.", "reminderDelivery");
   // Explicitly purge only this participant's relational and narrative data.
   // Contact revisions/review events and appointment/color history cascade from
   // their parents; all other participant foreign keys deliberately restrict.
