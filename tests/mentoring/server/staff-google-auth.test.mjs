@@ -319,6 +319,7 @@ test("newsletter return paths are limited to known staff routes on the configure
     const defaults = authPaths.staffAuthPaths(undefined, atRoot);
     assert.equal(defaults.destination, mount || "/");
     for (const path of [base, base + "/new", base + "/managers", base + "/connections", base + "/campaigns?draft=" + id + "&revision=2",
+      base + "/contacts", base + "/sms", base + "/sms?template=" + id,
       base + "/" + id, base + "/" + id + "/edit", base + "/" + id + "?revision=32"]) {
       const paths = authPaths.staffAuthPaths(path, atRoot);
       assert.equal(paths.destination, path);
@@ -327,6 +328,7 @@ test("newsletter return paths are limited to known staff routes on the configure
       }
     }
     for (const invalid of [[base, base], "https://example.com", "//example.com", base + "/../login", base + "%2fnew",
+      base + "/sms?template=invalid", base + "/sms?template=" + id + "&other=2", base + "/contacts?template=" + id,
       base + "#x", base + "/new?other=x", base + "/connections?other=x", base + "/connections/unknown",
       base + "/" + id + "?revision=0", base + "/" + id + "?revision=1&other=2",
       atRoot ? "/staff/newsletter" : "/newsletter"]) {

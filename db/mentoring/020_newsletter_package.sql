@@ -26,7 +26,7 @@ CREATE TRIGGER newsletter_revisions_immutable
   BEFORE UPDATE OR DELETE ON newsletter.revisions
   FOR EACH ROW EXECUTE FUNCTION newsletter.reject_revision_change();
 
--- Sherut-specific constraints and migration of revisions created under 017.
+-- Sherut-specific constraints and migration of revisions created under 019.
 -- This runs inside the host migration transaction. The lock prevents old
 -- workers from saving revisions between the copy and the cutover.
 SET LOCAL lock_timeout = '5s';

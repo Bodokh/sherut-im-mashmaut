@@ -42,7 +42,7 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
   const dir = new URL("../../db/mentoring/", import.meta.url);
   const migrations = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
   const migrate = (files) => pool.query(["BEGIN;", ...files.map((name) => readFileSync(new URL(name, dir), "utf8")), "COMMIT"].join("\n"));
-  const cutover = migrations.indexOf("018_newsletter_package.sql");
+  const cutover = migrations.indexOf("020_newsletter_package.sql");
   assert.ok(cutover > 0);
   await migrate(migrations.slice(0, cutover));
   await t.test("package migration preserves existing drafts and accepts legacy saves after cutover", async () => {

@@ -7,6 +7,7 @@ const {
   canScheduleContact,
   contactCorrectionPlan,
   contactEditAccess,
+  contactFormMode,
   contactHasAcceptedBaseline,
   contactInvalidationState,
   contactResourceLocked,
@@ -51,6 +52,18 @@ test("pending assignment and grants never create new editing rights", () => {
   assert.equal(contactEditAccess(actor(), withoutBaseline, now), false);
   assert.equal(contactEditAccess(actor(), view({ allowedActions: [] }), now), false);
   assert.equal(contactEditAccess(actor("ceo"), view({ allowedActions: [] }), now), false);
+});
+
+test("contact form offers initial assignment before reporting for a coordinator's team", () => {
+  const coordinator = actor("coordinator", { id: "coordinator" });
+  const unassigned = view({ assignment: null, acceptedAssignment: null, allowedActions: ["view"], canAssignInitial: true });
+  assert.equal(contactFormMode(coordinator, unassigned, [], now), "assign");
+  assert.equal(contactFormMode(coordinator, { ...unassigned, canAssignInitial: false }, [], now), "read_only");
+  assert.equal(contactFormMode(coordinator, { ...unassigned, participant: { ...unassigned.participant, lifecycle: "paused" } }, [], now), "read_only");
+  assert.equal(contactFormMode(coordinator, { ...unassigned, participant: { ...unassigned.participant, organizationId: "other" } }, [], now), "read_only");
+  assert.equal(contactFormMode(coordinator, { ...unassigned, assignment, canAssignInitial: false }, [], now), "read_only");
+  assert.equal(contactFormMode(coordinator, view({ allowedActions: ["view", "edit"], canAssignInitial: false }), [], now), "report");
+  assert.equal(contactFormMode(coordinator, view({ allowedActions: ["view"], canAssignInitial: false }), [], now), "read_only");
 });
 
 test("accepted assignment retains edit scope while a pending assignment moves away", () => {

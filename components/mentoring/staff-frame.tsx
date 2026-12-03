@@ -8,6 +8,7 @@ import { useAuth } from "@clerk/nextjs";
 import type { StaffProfile } from "@/lib/mentoring/contracts";
 import {
   ActivityIcon,
+  ArrowLeftRightIcon,
   CalendarCheck2Icon,
   BellRingIcon,
   ClipboardCheckIcon,
@@ -26,6 +27,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/staff/ui/avatar";
+import { Badge } from "@/components/staff/ui/badge";
 import { Button } from "@/components/staff/ui/button";
 import { Separator } from "@/components/staff/ui/separator";
 import {
@@ -55,6 +57,7 @@ const navigation = [
   { href: "/staff/reminders", label: "התזכורות שלי", icon: BellRingIcon },
 ];
 const management = [
+  { href: "/staff/transfers", label: "העברות שיוך", icon: ArrowLeftRightIcon },
   { href: "/staff/reviews", label: "בקרה ואישורים", icon: CheckCheckIcon },
   { href: "/staff/oversight", label: "בקרה חודשית", icon: ClipboardCheckIcon },
   { href: "/staff/team", label: "הצוות", icon: ShieldCheckIcon },
@@ -78,9 +81,11 @@ const newsletterTools = [
 function NavigationItems({
   entries,
   pathname,
+  badges,
 }: {
   entries: typeof navigation;
   pathname: string;
+  badges?: Readonly<Record<string, number>>;
 }) {
   const { setOpenMobile } = useSidebar();
   const active = entries.find(item => item.href === pathname) ??
@@ -95,7 +100,8 @@ function NavigationItems({
             render={<Link href={staffPublicPath(href)} onNavigate={() => setOpenMobile(false)} prefetch={href.startsWith("/staff/newsletter") ? false : undefined} />}
           >
             <Icon />
-            <span>{label}</span>
+            <span className="flex-1 truncate">{label}</span>
+            {(badges?.[href] ?? 0) > 0 && <Badge className="ms-auto">{badges?.[href]}</Badge>}
           </SidebarMenuButton>
         </SidebarMenuItem>
       ))}
@@ -121,12 +127,13 @@ export function NewsletterFrame({ userId, member, children, toolbar }: {
 
 // Only navigation is shared. Visiting the newsletter never loads mentoring
 // cases, prepares an offline vault or starts the mentoring sync controller.
-export function StaffFrame({ actor, newsletterAllowed, toolbar, children, studio = false }: {
+export function StaffFrame({ actor, newsletterAllowed, toolbar, children, incomingTransfers = 0, studio = false }: {
   actor: SidebarActor;
   newsletterAllowed: boolean;
   toolbar: ReactNode;
   children: ReactNode;
   studio?: boolean;
+  incomingTransfers?: number;
 }) {
   const pathname = toStaffInternalPath(usePathname());
   const tools = actor.role === "ceo" ? [...newsletterTools, ...smsTools] : newsletterTools;
@@ -180,7 +187,7 @@ export function StaffFrame({ actor, newsletterAllowed, toolbar, children, studio
             <SidebarGroup>
               <SidebarGroupLabel>ניהול ובקרה</SidebarGroupLabel>
               <SidebarGroupContent>
-                <NavigationItems entries={managementEntries} pathname={pathname} />
+                <NavigationItems entries={managementEntries} pathname={pathname} badges={{ "/staff/transfers": incomingTransfers }} />
               </SidebarGroupContent>
             </SidebarGroup>
           )}

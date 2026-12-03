@@ -1,6 +1,6 @@
 import { staffPathsAtRoot, staffPublicPath } from "./staff-host";
 
-const newsletterRoute = /^\/newsletter(?:\/new|\/managers|\/connections|\/audience|\/campaigns(?:\?draft=[a-f\d-]{36}(?:&revision=[1-9]\d{0,9})?)?|\/[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}(?:\/edit|\?revision=[1-9]\d{0,9})?)?$/i;
+const newsletterRoute = /^\/newsletter(?:\/new|\/managers|\/connections|\/audience|\/contacts|\/sms(?:\?template=[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})?|\/campaigns(?:\?draft=[a-f\d-]{36}(?:&revision=[1-9]\d{0,9})?)?|\/[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}(?:\/edit|\?revision=[1-9]\d{0,9})?)?$/i;
 
 /** Resolve the deployment mount on the server, including for Clerk continuation steps. */
 export function staffAuthPaths(returnTo?: string | string[], atRoot = staffPathsAtRoot()) {

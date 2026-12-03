@@ -8,6 +8,7 @@ import { resolveStudioLocale, type StudioLocale } from "@local/newsletter-studio
 import { useAuth } from "@clerk/nextjs";
 import { ActivityIcon, ArrowRightIcon, CloudOffIcon, RefreshCwIcon, ShieldCheckIcon } from "lucide-react";
 import { StaffFrame } from "./staff-frame";
+import { pendingIncomingTransferCount } from "./transfer-state";
 import {
   Alert,
   AlertDescription,
@@ -141,7 +142,12 @@ export function MentoringShell({ children }: { children: ReactNode }) {
     </div>
   );
   return (
-    <StaffFrame actor={snapshot.actor} newsletterAllowed={Boolean(newsletterAllowed && account === userId)} toolbar={status}>
+    <StaffFrame
+      actor={snapshot.actor}
+      newsletterAllowed={Boolean(newsletterAllowed && account === userId)}
+      incomingTransfers={pendingIncomingTransferCount(snapshot.actor, snapshot.transferRequests)}
+      toolbar={status}
+    >
       {connection === "offline" && (
         <Alert>
           <CloudOffIcon />

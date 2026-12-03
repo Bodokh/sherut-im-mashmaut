@@ -6,7 +6,7 @@ import { withTransaction } from "../../server/db";
 import { iso, staffFromRow } from "../../server/repository";
 import { invokeReminderTransport } from "../reminders/dispatcher";
 import { configuredReminderTransport, safeProviderReference, transportBlockedReason, validProviderName, type ReminderTransport, type TransportResult } from "../reminders/transport";
-import { eligibleStaffSmsPhone } from "./server";
+import { eligibleParticipantSmsPhone, eligibleStaffSmsPhone, lockSmsParticipantRecipients } from "./server";
 
 export type StaffSmsTransaction = <T>(run: (client: PoolClient) => Promise<T>) => Promise<T>;
 
@@ -30,7 +30,7 @@ export async function expireStaffSmsLeases(client: PoolClient, organizationId: s
   return result.rowCount ?? 0;
 }
 
-/** Membership locks precede the delivery lock; commit before any network call. */
+/** Membership and participant locks precede the delivery lock; commit before any network call. */
 export async function claimStaffSms(client: PoolClient, organizationId: string, deliveryId: string, now: string, transport: ReminderTransport | null): Promise<StaffSmsClaim | null> {
   if (!transport || transportBlockedReason(transport) || !validProviderName(transport.provider)) return null;
   const candidate = await client.query(`SELECT d.*,b.sender_staff_id,b.message FROM mentoring.staff_sms_deliveries d
@@ -39,12 +39,15 @@ export async function claimStaffSms(client: PoolClient, organizationId: string, 
   const delivery = candidate.rows[0];
   if (!delivery || delivery.state !== "pending") return null;
   const members = await client.query("SELECT * FROM mentoring.memberships WHERE organization_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR SHARE", [organizationId, [...new Set([delivery.sender_staff_id, ...delivery.recipient_staff_ids])]]);
-  const locked = await client.query("SELECT state FROM mentoring.staff_sms_deliveries WHERE organization_id=$1 AND id=$2 FOR UPDATE", [organizationId, deliveryId]);
-  if (locked.rows[0]?.state !== "pending") return null;
+  const participants = await lockSmsParticipantRecipients(client, organizationId, delivery.recipient_participant_ids ?? []);
+  const locked = (await client.query("SELECT * FROM mentoring.staff_sms_deliveries WHERE organization_id=$1 AND id=$2 FOR UPDATE", [organizationId, deliveryId])).rows[0];
+  if (locked?.state !== "pending") return null;
   const staff = members.rows.map(staffFromRow);
   const sender = staff.find((member) => member.id === delivery.sender_staff_id);
-  const reason = !sender?.active || sender.role !== "ceo" ? "sender_ineligible"
-    : !staff.some((member) => delivery.recipient_staff_ids.includes(member.id) && eligibleStaffSmsPhone(member) === delivery.destination) ? "recipient_ineligible" : null;
+  const eligible = locked.has_manual_recipient
+    || staff.some((member) => locked.recipient_staff_ids.includes(member.id) && eligibleStaffSmsPhone(member) === locked.destination)
+    || participants.some((participant) => locked.recipient_participant_ids.includes(participant.id) && eligibleParticipantSmsPhone(participant) === locked.destination);
+  const reason = !sender?.active || sender.role !== "ceo" ? "sender_ineligible" : !eligible ? "recipient_ineligible" : null;
   const clock = await client.query("SELECT clock_timestamp() AS now");
   const claimNow = new Date(Math.max(Date.parse(now), Date.parse(iso(clock.rows[0].now)))).toISOString();
   if (reason) {
@@ -55,7 +58,7 @@ export async function claimStaffSms(client: PoolClient, organizationId: string, 
   const leaseExpiresAt = new Date(Date.parse(claimNow) + 60_000).toISOString();
   await client.query(`UPDATE mentoring.staff_sms_deliveries SET state='dispatching',claim_token=$3,claimed_at=$4,lease_expires_at=$5,provider=$6,updated_at=$4
     WHERE organization_id=$1 AND id=$2`, [organizationId, deliveryId, claimToken, claimNow, leaseExpiresAt, transport.provider]);
-  return { organizationId, deliveryId, claimToken, provider: transport.provider, recipient: String(delivery.destination), message: String(delivery.message), idempotencyKey: `mentoring-staff-sms:${deliveryId}` };
+  return { organizationId, deliveryId, claimToken, provider: transport.provider, recipient: String(locked.destination), message: String(delivery.message), idempotencyKey: `mentoring-staff-sms:${deliveryId}` };
 }
 
 /** A known result belongs to its committed claim even after staff access changes. */

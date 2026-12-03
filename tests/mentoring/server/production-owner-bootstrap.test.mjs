@@ -131,7 +131,12 @@ test("approval file must be private, regular, bounded JSON and cannot be a symli
 
 test("migration verification uses all current ordered source checksums", async () => {
   const source=await loadMigrations();
-  assert.equal(source.length,27); assert.equal(source[0].filename,"001_initial.sql"); assert.equal(source.at(-1).filename,"027_newsletter_sms.sql");
+  assert.equal(source.length,29);
+  assert.equal(source[0].filename,"001_initial.sql");
+  assert.equal(source[16].filename,"017_transfer_requests.sql");
+  assert.equal(source[17].filename,"018_sms_recipient_sources.sql");
+  assert.equal(source[18].filename,"019_newsletter_drafts.sql");
+  assert.equal(source.at(-1).filename,"029_newsletter_sms.sql");
   assert.ok(source.every(row=>/^[a-f0-9]{64}$/.test(row.checksum)));
 });
 

@@ -90,6 +90,19 @@ test("accepted permanent deletion clears the current device before resolving and
   assert.equal(controller.getSnapshot().pendingCount, 0);
 });
 
+test("participant purge also clears cached SMS batches linked to the card", async () => {
+  const initial = snapshot();
+  initial.staffSmsBatches = [
+    { id: "linked-sms", message: "Participant contact", deliveries: [{ recipientParticipantIds: ["p"], recipientNames: ["חניכה"] }] },
+    { id: "unrelated-sms", message: "Staff contact", deliveries: [{ recipientNames: ["Staff"] }] },
+  ];
+  await offline.mentoringOfflineStore.clear();
+  const session = await offline.mentoringOfflineStore.saveSnapshot(initial, "A");
+  await offline.mentoringOfflineStore.purgeParticipant(session.scope, "p");
+  const purged = await offline.mentoringOfflineStore.readSession("A");
+  assert.deepEqual(purged.snapshot.staffSmsBatches, [initial.staffSmsBatches[1]]);
+});
+
 test("lost-response deletion requires explicit same-intent retry and rejects a mismatched accepted card", async (t) => {
   const controller = await prepared(t);
   const intent = command();
