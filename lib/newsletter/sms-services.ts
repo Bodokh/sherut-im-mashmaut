@@ -27,6 +27,7 @@ export const contacts = {
 };
 
 export const smsSettings = {
+  smsFooter: { shortLink: true, language: "he" } as const,
   sender: smsSender,
   pricePerSegment: smsPricePerSegment,
   currency: smsCurrency,

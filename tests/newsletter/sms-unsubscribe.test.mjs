@@ -21,6 +21,7 @@ const hook = registerHooks({
 });
 const { calls } = await import(fixture);
 const { GET, POST } = await import("../../app/(subscriptions)/sms/unsubscribe/[token]/route.ts");
+const short = await import("../../app/(subscriptions)/s/[token]/route.ts");
 hook.deregister();
 
 const token = "a_B-".repeat(8);
@@ -31,7 +32,7 @@ const submit = (key = token, body = "confirm=unsubscribe", headers = {}) => POST
   method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded", origin, ...headers },
 }), route(key));
 
-async function check(response, status, key = token) {
+async function check(response, status, key = token, bilingual = true) {
   assert.equal(response.status, status);
   assert.match(response.headers.get("cache-control"), /private, no-store/);
   assert.match(response.headers.get("x-robots-tag"), /noindex/);
@@ -41,7 +42,8 @@ async function check(response, status, key = token) {
   assert.ok(!html.includes(key));
   assert.doesNotMatch(html, /<script|https?:\/\//);
   assert.match(html, /lang="he" dir="rtl"/);
-  assert.match(html, /lang="en" dir="ltr"/);
+  if (bilingual) assert.match(html, /lang="en" dir="ltr"/);
+  else assert.doesNotMatch(html, /lang="en"|Unsubscribe|Confirm SMS/);
   return html;
 }
 
@@ -86,4 +88,27 @@ test("invalid links and temporary failures reveal no account details and do not 
   const retry = await check(await submit(error), 503, error);
   assert.match(retry, /<form method="post">/);
   assert.doesNotMatch(retry, /Unsubscribed/);
+});
+
+test("short SMS links show Hebrew only and require an explicit same-origin confirmation", async () => {
+  const key = "a_B-".repeat(5) + "AQ";
+  const link = origin + "/s/" + key;
+  const post = (source, body = "confirm=unsubscribe") => short.POST(new Request(link, {
+    method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded", origin: source },
+  }), route(key));
+  const before = calls.length;
+  const html = await check(await short.GET(new Request(link), route(key)), 200, key, false);
+  assert.match(html, /<form method="post">/);
+  assert.match(html, />אישור הסרה<\/button>/);
+  for (const invalid of [token, key.slice(1), key + "x", key.slice(1) + "!"]) {
+    await check(await short.GET(new Request(origin + "/s/" + invalid), route(invalid)), 400, invalid, false);
+  }
+  await check(await submit(key), 400, key);
+  await check(await post("https://other.test"), 403, key, false);
+  await check(await post(origin, "confirm=no"), 400, key, false);
+  assert.equal(calls.length, before);
+  const success = await check(await post(origin), 200, key, false);
+  assert.match(success, /ההסרה הושלמה/);
+  assert.doesNotMatch(success, /<form/);
+  assert.deepEqual(calls.slice(before), [key]);
 });

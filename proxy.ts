@@ -62,7 +62,7 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
 
   // Recipient links belong to the public site. Keep the token out of Clerk
   // redirects and the locale pathname header.
-  if (pathname.startsWith("/sms/unsubscribe/")) {
+  if (pathname.startsWith("/sms/unsubscribe/") || pathname.startsWith("/s/")) {
     return onStaffHost ? staffHostNotFound() : NextResponse.next();
   }
 

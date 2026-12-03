@@ -369,13 +369,14 @@ test("staff and legacy MCP routes handle bearer authentication outside browser m
 
 test("public SMS recipient links never enter Clerk or the locale pathname header", () => {
   const loaded = loadProxy(productionKey, staffEnv);
-  const path = "/sms/unsubscribe/" + "x".repeat(32);
-  assert.equal(doesProxyMatch({ config: loaded.config, nextConfig: {}, url: path }), true);
-  const response = loaded.proxy(new NextRequest("https://www.imashmaut.co.il" + path), {});
-  assert.equal(response.headers.get("x-middleware-next"), "1");
-  assert.ok(!JSON.stringify([...response.headers]).includes(path));
-  const staff = loaded.proxy(new NextRequest("https://" + staffHostName + path), {});
-  assert.equal(staff.status, 404);
-  assert.equal(staff.headers.get("location"), null);
+  for (const path of ["/sms/unsubscribe/" + "x".repeat(32), "/s/" + "x".repeat(22)]) {
+    assert.equal(doesProxyMatch({ config: loaded.config, nextConfig: {}, url: path }), true);
+    const response = loaded.proxy(new NextRequest("https://www.imashmaut.co.il" + path), {});
+    assert.equal(response.headers.get("x-middleware-next"), "1");
+    assert.ok(!JSON.stringify([...response.headers]).includes(path));
+    const staff = loaded.proxy(new NextRequest("https://" + staffHostName + path), {});
+    assert.equal(staff.status, 404);
+    assert.equal(staff.headers.get("location"), null);
+  }
   assert.equal(loaded.calls.length, 0);
 });
