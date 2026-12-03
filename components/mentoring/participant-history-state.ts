@@ -23,7 +23,7 @@ const actionNames: Record<string, string> = {
   create_participant: "פתיחת הכרטיס",
   update_participant: "עדכון פרטי הכרטיס",
 };
-const fieldNames: Record<string, string> = { displayName: "שם", phone: "טלפון", serviceType: "סוג שירות", servicePlace: "מקום השירות", serviceRole: "תפקיד בשירות", profileNotes: "הערות לכרטיס", lifecycle: "מצב הליווי", assignment: "שיוך לצוות", contacts: "דיווחי קשר", manualColor: "דיווח הצבע", appointment: "הפגישה הבאה", nextAppointment: "הפגישה הבאה", method: "דרך הקשר", outcome: "תוצאת הקשר", occurredAt: "מועד הקשר", notes: "סיכום הקשר", invalidatedAt: "ביטול הדיווח" };
+const fieldNames: Record<string, string> = { displayName: "שם", phone: "טלפון", serviceType: "סוג שירות", serviceStage: "שלב השירות", servicePlace: "מקום השירות", serviceRole: "תפקיד בשירות", profileNotes: "הערות לכרטיס", lifecycle: "מצב הליווי", assignment: "שיוך לצוות", contacts: "דיווחי קשר", manualColor: "דיווח הצבע", appointment: "הפגישה הבאה", nextAppointment: "הפגישה הבאה", method: "דרך הקשר", outcome: "תוצאת הקשר", occurredAt: "מועד הקשר", notes: "סיכום הקשר", invalidatedAt: "ביטול הדיווח" };
 const grantNames: Record<string, string> = { view: "צפייה", edit: "עריכה", approve: "אישור דיווחים" };
 
 function text(value: unknown): string | null { return typeof value === "string" && value.trim() ? value : null; }

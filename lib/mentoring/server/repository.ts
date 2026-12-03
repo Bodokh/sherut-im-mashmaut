@@ -27,7 +27,8 @@ export function staffFromRow(row: Row): StaffProfile {
 export function participantFromRow(row: Row): ParticipantProfile {
   return {
     id: text(row.id), organizationId: text(row.organization_id), displayName: text(row.display_name), phone: nullable(row.phone),
-    serviceType: row.service_type as ParticipantProfile["serviceType"], servicePlace: nullable(row.service_place),
+    serviceType: row.service_type as ParticipantProfile["serviceType"], serviceStage: (row.service_stage ?? null) as ParticipantProfile["serviceStage"],
+    servicePlace: nullable(row.service_place),
     serviceRole: nullable(row.service_role), profileNotes: nullable(row.profile_notes),
     lifecycle: row.lifecycle as ParticipantProfile["lifecycle"], version: Number(row.version), createdAt: iso(row.created_at),
     createdBy: text(row.created_by), deletedAt: nullableIso(row.deleted_at), deletedBy: nullable(row.deleted_by), deletionReason: nullable(row.deletion_reason), deletedPreviousLifecycle: row.deleted_previous_lifecycle as ParticipantProfile["deletedPreviousLifecycle"],

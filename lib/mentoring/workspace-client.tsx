@@ -66,7 +66,7 @@ const apiFailureMessages: Record<ApiFailure["error"]["code"], string> = {
 };
 const validationLabels: Record<string, string> = {
   displayName: "השם", confirmationName: "שם החניכה לאישור המחיקה", email: "כתובת הדוא״ל", phone: "מספר הטלפון", role: "התפקיד", coordinatorId: "הרכז/ת", mentorId: "החונך/ת",
-  serviceType: "סוג השירות", servicePlace: "מקום השירות", serviceRole: "התפקיד בשירות", profileNotes: "המידע הנוסף", notes: "תוכן הדיווח", reason: "הסיבה", method: "אופן הקשר", outcome: "תוצאת הקשר", occurredAt: "מועד הקשר", nextAppointmentAt: "מועד הפגישה", scheduledAt: "המועד", actions: "ההרשאות", expiresAt: "תוקף ההרשאה", summary: "הסיכום", message: "תוכן ההודעה", recipients: "הנמענים", status: "הסימון", nextFollowupAt: "מועד המעקב הבא", subject: "הכרטיס",
+  serviceType: "סוג השירות", serviceStage: "שלב השירות", servicePlace: "מקום השירות", serviceRole: "התפקיד בשירות", profileNotes: "המידע הנוסף", notes: "תוכן הדיווח", reason: "הסיבה", method: "אופן הקשר", outcome: "תוצאת הקשר", occurredAt: "מועד הקשר", nextAppointmentAt: "מועד הפגישה", scheduledAt: "המועד", actions: "ההרשאות", expiresAt: "תוקף ההרשאה", summary: "הסיכום", message: "תוכן ההודעה", recipients: "הנמענים", status: "הסימון", nextFollowupAt: "מועד המעקב הבא", subject: "הכרטיס",
 };
 
 /** Only recognized, well-formed failures are definitive; never surface server text. */
@@ -159,12 +159,17 @@ class WorkspaceController {
     this.update({ snapshot: null, loading: false, pendingCount: 0, localFailures: [], recoveryVaults: [], recoveredDrafts: [], error: result.error });
   }
 
-  externalClear = () => {
+  externalClear = (kind: "cleared" | "locked" = "cleared") => {
+    // Quarantining a denied workspace also broadcasts a lock to this tab.
+    // Keep the server's denial distinct from sign-out. The newsletter shell
+    // checks its separate grant again when the error identity changes.
+    const denied = kind === "locked" && !this.state.snapshot && this.state.error?.code === "not_staff"
+      ? this.state.error : null;
     ++this.epoch;
     this.refreshAgain = false;
     this.scope = null;
     this.authorizedEpoch = null;
-    this.update({ snapshot: null, loading: false, pendingCount: 0, localFailures: [], recoveryVaults: [], recoveredDrafts: [], error: { message: "הגישה המקומית ננעלה. עבודה שלא נשלחה נשמרה נעולה עד לאימות מחדש של אותו חשבון והרשאות.", code: "not_authenticated" } });
+    this.update({ snapshot: null, loading: false, pendingCount: 0, localFailures: [], recoveryVaults: [], recoveredDrafts: [], error: denied ? { ...denied } : { message: "הגישה המקומית ננעלה. עבודה שלא נשלחה נשמרה נעולה עד לאימות מחדש של אותו חשבון והרשאות.", code: "not_authenticated" } });
   };
 
   private async showSession(session: OfflineSession, epoch: number) {
@@ -498,11 +503,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     controller.activate();
     registerStaffWorker();
     const clear = () => controller.externalClear();
-    const storage = () => { if (!isMentoringOfflineAccessPrepared()) controller.externalClear(); };
+    const storage = () => { if (!isMentoringOfflineAccessPrepared()) controller.externalClear("locked"); };
     const focus = () => { if (document.visibilityState === "visible") { if (navigator.onLine) void controller.refresh(); else controller.checkLease(); } };
     const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(MENTORING_OFFLINE_CHANNEL) : null;
     if (channel) channel.onmessage = (event: MessageEvent<unknown>) => { if (event.data && typeof event.data === "object" && "type" in event.data) {
-      if (event.data.type === "cleared" || event.data.type === "locked") clear();
+      if (event.data.type === "cleared" || event.data.type === "locked") controller.externalClear(event.data.type);
       else if (event.data.type === "participant_purged" && "organizationId" in event.data && event.data.organizationId === controller.getSnapshot().snapshot?.actor.organizationId) controller.participantPurged();
     } };
     window.addEventListener("online", controller.online);

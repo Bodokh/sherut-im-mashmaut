@@ -30,6 +30,8 @@ function harness(t, initial = {}) {
   const compiled = ts.transpileModule(readFileSync(new URL("../../components/mentoring/staff-sms-composer.tsx", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const loaded = { exports: {} };
   new Function("require", "module", "exports", compiled)((id) => {
+    if (id === "next/link") return { default: "Link" };
+    if (id === "@/lib/staff-host") return { staffPublicPath: path => path };
     if (id === "react") return react;
     if (id === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
     if (id.endsWith("/policy")) return { normalizeStaffMobile: normalize };
@@ -163,4 +165,14 @@ test("a history refresh cannot unlock a composer while its prior request is pend
   assert.equal(view.find((item) => item.type === "Textarea").props.disabled, true);
   resolve({ ok: true, operationId: command.operationId, acceptance: "accepted", staffSmsBatchId: command.operationId }); await view.flush();
   assert.equal(view.find((item) => item.type === "Textarea").props.disabled, false);
+});
+
+test("the CEO can open external SMS tools from the internal composer while online", (t) => {
+  const ui = harness(t);
+  for (const path of ["/staff/newsletter/contacts", "/staff/newsletter/sms"]) {
+    assert.ok(ui.find(item => item.props.href === path));
+  }
+  ui.render({ isOnline: false });
+  assert.equal(ui.find(item => item.props.href?.startsWith("/staff/newsletter/")), undefined);
+  assert.deepEqual(ui.posts, []);
 });

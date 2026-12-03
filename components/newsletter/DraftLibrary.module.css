@@ -1,0 +1,57 @@
+.filters {
+  display: grid;
+  grid-template-columns: minmax(13rem, 1.75fr) minmax(7.5rem, 1fr) minmax(10rem, 1.2fr) minmax(5rem,.6fr) auto;
+  gap: .7rem;
+  align-items: end;
+  margin-block-end: 1rem;
+  color: #345367;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.filters label { display: grid; gap: .3rem; min-width: 0; }
+.filters :is(input[type=search], select, button), .pager :is(a, span, button) {
+  min-width: 0;
+  min-height: 2.75rem;
+  border-radius: .65rem;
+  background: white;
+  border: 1px solid #c9dbe2;
+  color: #102d40;
+  font: inherit;
+  font-weight: 500;
+  padding: .5rem .7rem;
+}
+.filters :is(select, button), .available { cursor: pointer; }
+.filters button, .filters .available, .pager, .pager :is(a,span,button), .reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+}
+.filters button { background: #08796e; border-color: transparent; color: white; font-weight: 700; padding-inline: 1rem; }
+.filters button:hover { background: #065e57; }
+.filters .available { grid-column: 1 / -2; justify-self: start; min-height: 2rem; }
+.available input { accent-color: #08796e; width: 1.12rem; height: 1.12rem; }
+.reset { color: #095e57; text-decoration: underline; text-underline-offset: .2em; min-height: 2rem; }
+.status { color: #087064; font-weight: 600; }
+.pager { display: flex; flex-wrap: wrap; margin-block-start: 1.25rem; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.pager :is(a, span, button) { min-width: 2.75rem; }
+.pager a:hover { border-color: #08796e; background: #e5f7f1; }
+.pager button:disabled { color: #7b8b93; background: transparent; }
+.pager [aria-current=page] { background: #102d40; color: white; border-color: transparent; }
+.pager:dir(rtl) svg { transform: scaleX(-1); }
+.filters :focus-visible, .pager :focus-visible, .reset:focus-visible { outline: 3px solid #148776; outline-offset: 3px; }
+.heading { scroll-margin-block-start: 1rem; }
+@media (max-width: 52rem) {
+  .filters { grid-template-columns: 1fr 1fr 1fr; }
+  .filters label:first-child { grid-column: span 2; }
+  .filters button { grid-row: 1; grid-column: 3; }
+}
+@media (max-width: 34rem) {
+  .filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .filters label:first-child { grid-column: span 2; }
+  .filters button { grid-row: auto; grid-column: auto; }
+  .filters .available { grid-column: 1 / -1; }
+  .filters .reset { justify-self: start; }
+  .pager { gap: .25rem; }
+  .pager :is(a, span, button) { padding-inline: .3rem; min-width: 2.4rem; }
+}

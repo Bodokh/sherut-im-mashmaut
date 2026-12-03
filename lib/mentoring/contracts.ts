@@ -8,6 +8,7 @@ import type {
   ManualColor,
   Participant,
   Review,
+  ServiceStage,
   ServiceType,
   StaffMember,
   ParticipantAction,
@@ -92,6 +93,7 @@ export interface ParticipantFields {
   readonly displayName?: string;
   readonly phone?: string | null;
   readonly serviceType?: ServiceType | null;
+  readonly serviceStage?: ServiceStage | null;
   readonly servicePlace?: string | null;
   readonly serviceRole?: string | null;
   readonly profileNotes?: string | null;

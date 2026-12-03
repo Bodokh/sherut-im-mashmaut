@@ -6,10 +6,10 @@ import { useClerk } from "@clerk/nextjs";
 import { AuthFrame } from "./auth-frame";
 import { AuthError, authErrorMessage } from "./auth-controls";
 import { Button } from "@/components/staff/ui/button";
-import { staffPublicPath } from "@/lib/staff-host";
+import { staffAuthPaths, type StaffAuthPaths } from "@/lib/staff-auth-paths";
 import { Spinner } from "@/components/staff/ui/spinner";
 
-export function GoogleSignInCallback() {
+export function GoogleSignInCallback({ paths = staffAuthPaths() }: { paths?: StaffAuthPaths } = {}) {
   const clerk = useClerk();
   const started = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -22,22 +22,22 @@ export function GoogleSignInCallback() {
     void clerk.handleRedirectCallback({
       transferable: true,
       reloadResource: "signIn",
-      signInUrl: staffPublicPath("/staff/login?google=unavailable"),
-      signUpUrl: staffPublicPath("/staff/signup"),
-      continueSignUpUrl: staffPublicPath("/staff/signup#/continue"),
-      firstFactorUrl: staffPublicPath("/staff/login?google=verify-account"),
-      secondFactorUrl: staffPublicPath("/staff/login?google=continue"),
-      resetPasswordUrl: staffPublicPath("/staff/login?google=continue"),
-      signInForceRedirectUrl: staffPublicPath("/staff"),
-      signUpForceRedirectUrl: staffPublicPath("/staff"),
+      signInUrl: paths.unavailable,
+      signUpUrl: paths.signup,
+      continueSignUpUrl: paths.signup + "#/continue",
+      firstFactorUrl: paths.verifyAccount,
+      secondFactorUrl: paths.continueLogin,
+      resetPasswordUrl: paths.continueLogin,
+      signInForceRedirectUrl: paths.destination,
+      signUpForceRedirectUrl: paths.destination,
     }).catch((error: unknown) => setMessage(authErrorMessage(error)));
-  }, [clerk, clerk.loaded]);
+  }, [clerk, clerk.loaded, paths]);
 
   return (
     <AuthFrame title="מתחברים עם Google" description="מאמתים את החשבון כדי להיכנס למרחב הליווי.">
       <div className="flex flex-col gap-5" role="status" aria-live="polite">
         {message ? <AuthError message={message} /> : <Spinner className="mx-auto size-6" aria-label="ממתינים לאימות עם Google" />}
-        <Button variant="outline" nativeButton={false} render={<Link href={staffPublicPath("/staff/login")} />}>חזרה לכניסה</Button>
+        <Button variant="outline" nativeButton={false} render={<Link href={paths.login} />}>חזרה לכניסה</Button>
       </div>
     </AuthFrame>
   );

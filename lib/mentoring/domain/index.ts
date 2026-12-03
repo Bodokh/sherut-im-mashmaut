@@ -8,6 +8,7 @@
 
 export type StaffRole = "mentor" | "coordinator" | "ceo";
 export type ManualColor = "green" | "orange" | "red";
+export type ServiceStage = "before" | "during" | "after";
 export type ServiceType = "national" | "military";
 export type ContactMethod = "phone" | "in_person";
 export type ContactOutcome = "completed" | "no_answer";
@@ -27,6 +28,8 @@ export interface Participant {
   readonly organizationId: string;
   readonly displayName: string;
   readonly serviceType: ServiceType | null;
+  /** Older offline snapshots predate this optional field. */
+  readonly serviceStage?: ServiceStage | null;
   readonly phone: string | null;
   readonly lifecycle: "active" | "paused" | "closed";
   readonly version: number;

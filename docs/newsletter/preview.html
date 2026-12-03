@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שירות עם משמעות · סטודיו לדיוור</title>
+<link rel="stylesheet" href="preview.css">
+</head>
+<body>
+<header class="bar">
+  <div class="identity"><img src="../../public/images/logo-mark.png" width="40" height="40" alt=""><div><h1 id="studio"></h1><small id="status"></small></div></div>
+  <div class="tools">
+    <div class="group"><button id="desktop"></button><button id="mobile"></button></div>
+    <div class="group"><button id="he" lang="he">עברית</button><button id="en" lang="en">EN</button></div>
+    <button id="undo"></button>
+    <button id="view" class="primary"></button>
+  </div>
+</header>
+<main>
+  <aside id="panel"></aside>
+  <div id="canvas">
+    <div id="inbox"></div>
+    <article>
+      <header class="mast"><img src="../../public/images/logo-mark.png" width="52" height="52" alt="">
+        <div><strong id="brand"></strong><span id="secondary"></span></div><time datetime="2026-12" id="date"></time>
+      </header>
+      <div id="sections"></div>
+      <footer><strong id="signature"></strong><p id="address"></p><bdi dir="ltr">support@imashmaut.co.il</bdi>
+        <p id="reason"></p><div class="links"><span id="prefs"></span><span id="unsubscribe"></span><span id="privacy"></span></div>
+      </footer>
+    </article>
+  </div>
+</main>
+<dialog id="picker" aria-labelledby="pickerTitle"><div class="row"><h2 id="pickerTitle"></h2><button id="closePicker">✕</button></div><div id="types"></div></dialog>
+<script src="sample.js"></script>
+<script src="preview.js"></script>
+</body>
+</html>

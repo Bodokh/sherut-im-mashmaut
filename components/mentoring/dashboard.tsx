@@ -34,7 +34,9 @@ import {
   serviceNames,
   useNow,
 } from "./common";
+import { serviceStageNames } from "./participant-form-state";
 import { formatDateTime } from "./format";
+import { ServiceStageSummary } from "./service-stage-summary";
 import { ParticipantEditor } from "./participant-forms";
 import { coordinatorGroups, personalParticipants } from "./personal-area-state";
 
@@ -46,7 +48,7 @@ function ResponsibilityList({ participants }: { participants: readonly Participa
         className="flex min-h-14 items-center justify-between gap-3 rounded-xl border p-3 outline-offset-4 hover:bg-muted/50">
         <div className="min-w-0">
           <p className="break-words font-medium">{view.participant.displayName || "חניכה ללא שם"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{view.participant.lifecycle === "active" ? "בליווי פעיל" : view.participant.lifecycle === "paused" ? "הליווי בהשהיה" : "הליווי הסתיים"}{view.participant.localPending ? " · ממתינה לאישור" : ""}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{view.participant.lifecycle === "active" ? "בליווי פעיל" : view.participant.lifecycle === "paused" ? "הליווי בהשהיה" : "הליווי הסתיים"}{view.participant.serviceStage && ` · ${serviceStageNames[view.participant.serviceStage]}`}{view.participant.localPending ? " · ממתינה לאישור" : ""}</p>
         </div>
         <ArrowLeftIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Link>
@@ -71,7 +73,7 @@ export function DashboardView() {
   const now = useNow();
   if (!snapshot) return null;
   const active = snapshot.participants.filter(
-    (view) => view.participant.lifecycle === "active",
+    (view) => !view.deletedAt && !view.participant.deletedAt && view.participant.lifecycle === "active",
   );
   const attention = active
     .map((view) => ({ view, followup: followupFor(view, now) }))
@@ -203,6 +205,7 @@ export function DashboardView() {
           </CardFooter>
         </Card>
       </section>
+      <ServiceStageSummary views={active} title="שלב השירות של חניכות בליווי פעיל" />
       <Card id="my-participants" className="scroll-mt-28" role="region" aria-labelledby="my-participants-title">
         <CardHeader>
           <CardTitle><h2 id="my-participants-title">{snapshot.actor.role === "coordinator" ? "הצוות והחניכות באחריותי" : snapshot.actor.role === "ceo" ? "החניכות במערך הליווי" : "החניכות שלי"}</h2></CardTitle>
@@ -250,6 +253,7 @@ export function DashboardView() {
                           />
                         </Link>
                         <div className="flex flex-wrap gap-2">
+                          {view.participant.serviceStage && <Badge variant="outline">{serviceStageNames[view.participant.serviceStage]}</Badge>}
                           <FollowupBadge followup={followup} />
                           <ManualColorBadge color={view.manualColor} />
                         </div>

@@ -257,3 +257,35 @@ test("Task 2: the initial team of an assignment edit falls back to the mentor's 
   assert.equal(initialAssignmentCoordinator(ceo, { assignment: { mentorId: "mentor-free", coordinatorId: null } }, roster), "none");
   assert.equal(initialAssignmentCoordinator({ id: "coordinator-a", role: "coordinator" }, { assignment: null }, roster), "coordinator-a");
 });
+
+test("service stage is a single optional choice independent of service type", () => {
+  for (const serviceStage of ["before", "during", "after"]) {
+    const input = { ...emptyCreateValues, serviceStage };
+    assert.equal(participantInputError(input), null);
+    assert.deepEqual(createdParticipantFields(input), { serviceStage });
+    assert.deepEqual(createdParticipantFields({ ...input, serviceType: "military" }), { serviceType: "military", serviceStage });
+  }
+  assert.deepEqual(createdParticipantFields({ ...emptyCreateValues, serviceStage: "unknown" }), {});
+  for (const serviceStage of ["invalid", "", "constructor", "before,during"]) {
+    assert.equal(participantInputError({ ...values, serviceStage })?.field, "serviceStage");
+  }
+});
+
+test("stage edits support clearing, stage-specific CEO protection and legacy participants", () => {
+  const current = { ...participant, serviceStage: "during" };
+  const input = { ...values, servicePlace: participant.servicePlace, serviceStage: "after" };
+  const locks = [{ ...protection, fieldPaths: ["serviceStage"] }];
+  assert.deepEqual(changedParticipantFields(input, current, actor, locks), {});
+  assert.deepEqual(changedParticipantFields(input, current, { ...actor, role: "ceo" }, locks), { serviceStage: "after" });
+  assert.deepEqual(changedParticipantFields({ ...input, serviceStage: "unknown" }, current, actor, []), { serviceStage: null });
+  assert.deepEqual(changedParticipantFields({ ...input, serviceStage: "unknown" }, participant, actor, []), {});
+  assert.deepEqual(changedParticipantFields(values, current, actor, []), { servicePlace: "ירושלים" });
+});
+
+test("a pre-stage draft inherits the current service stage and preserves the original intent", async () => {
+  const initial = { ...values, serviceStage: "during" };
+  const restored = await reconcileStoredDraft(values, initial, () => assert.fail("draft should not submit"));
+  assert.equal(restored.value.serviceStage, "during");
+  const saved = await reconcileStoredDraft({ ...values, serviceStage: "after" }, initial, () => assert.fail("draft should not submit"));
+  assert.equal(saved.value.serviceStage, "after");
+});

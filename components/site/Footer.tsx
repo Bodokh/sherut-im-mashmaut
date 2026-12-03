@@ -1,3 +1,4 @@
+import { Subscribe } from "@local/newsletter-studio/Subscribe";
 import Image from "next/image";
 import Link from "next/link";
 import devshiftLogo from "@/assets/devshift-logo.svg";
@@ -5,6 +6,7 @@ import { Logo } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
 import { SocialLinks } from "@/components/site/SocialLinks";
 import { contactLinks, donationLink } from "@/lib/contact";
+import { provider } from "@/lib/newsletter/provider";
 import { formatPostalAddress, organization } from "@/lib/organization";
 import { legalRouteKeys, localizedPath, type SiteRouteKey } from "@/lib/routes";
 import type { Locale } from "@/i18n/config";
@@ -85,7 +87,10 @@ export function Footer({ locale, dict }: { locale: Locale; dict: Dictionary }) {
           </div>
         </div>
 
-        <div className="hr-brand mt-14 opacity-30" />
+        {provider.mode !== "disabled" && (
+          <Subscribe language={locale} apiRoot="/api/newsletter" privacyUrl={localizedPath(locale, "privacy")} />
+        )}
+        <div className="hr-brand mt-10 opacity-30" />
 
         <nav aria-label={dict.footer.legalTitle} className="mt-6">
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-brand-100">

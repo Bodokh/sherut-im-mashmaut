@@ -1095,3 +1095,23 @@ test('known server failures are field-aware and never expose technical server me
     assert.deepEqual(failure, result);
   } finally { controller.dispose(); await offline.mentoringOfflineStore.clear(); }
 });
+
+test('a delayed quarantine lock preserves a mentoring denial while a clear signs out', async t => {
+  const controller = new Controller();
+  t.after(() => controller.dispose());
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    ok: false, error: { code: 'not_staff', message: 'No mentoring membership' },
+  }, { status: 403 }));
+  await controller.updateAuth(true, 'newsletter-only');
+  const denied = controller.getSnapshot().error;
+  assert.equal(denied?.code, 'not_staff');
+  controller.externalClear('locked');
+  const locked = controller.getSnapshot();
+  assert.equal(locked.snapshot, null);
+  assert.equal(locked.error.code, 'not_staff');
+  assert.notEqual(locked.error, denied, 'other workspace grants must refresh');
+  controller.externalClear('cleared');
+  assert.equal(controller.getSnapshot().error.code, 'not_authenticated');
+  controller.externalClear('locked');
+  assert.equal(controller.getSnapshot().error.code, 'not_authenticated');
+});

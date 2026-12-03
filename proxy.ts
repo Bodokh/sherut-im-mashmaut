@@ -6,9 +6,16 @@ import {
   clerkAuthorizedParties,
   configuredStaffHost,
   isConfiguredStaffHost,
+  staffMcpPath,
+  newsletterMcpPath,
   staffManifest,
   stripStaffMount,
 } from "@/lib/staff-host";
+
+function isStaffApi(path: string) {
+  return path === "/api/mentoring" || path.startsWith("/api/mentoring/") ||
+    path === "/api/staff/newsletter" || path.startsWith("/api/staff/newsletter/");
+}
 
 const staffManifestPath = "/staff/manifest.webmanifest";
 const staffAuthPaths = new Set(["/staff/login", "/staff/signup", "/staff/logout", "/staff/setup"]);
@@ -19,7 +26,7 @@ const staffProxy = clerkMiddleware(async (auth, request) => {
   const onStaffHost = isStaffHost(request);
   const pathname = requestPathname(request);
   const internalPath = toInternalStaffPath(pathname, onStaffHost);
-  const isApi = internalPath === "/api/mentoring" || internalPath.startsWith("/api/mentoring/");
+  const isApi = isStaffApi(internalPath);
   const isAuthPage = [...staffAuthPaths].some((path) => internalPath === path || internalPath.startsWith(`${path}/`));
   const isPublicStaffAsset = internalPath === "/staff/offline" || internalPath === staffManifestPath;
 
@@ -28,14 +35,18 @@ const staffProxy = clerkMiddleware(async (auth, request) => {
     const session = await auth();
     if (!session.isAuthenticated) {
       const login = onStaffHost ? "/login" : "/staff/login";
-      return NextResponse.redirect(new URL(login, request.url));
+      const destination = new URL(login, request.url);
+      if (internalPath === "/staff/newsletter" || internalPath.startsWith("/staff/newsletter/")) {
+        destination.searchParams.set("returnTo", pathname + request.nextUrl.search);
+      }
+      return NextResponse.redirect(destination);
     }
   }
 
   const response = onStaffHost && internalPath !== pathname
     ? rewriteStaff(request, internalPath)
     : forwardWithPathname(request);
-  if (isApi || isAuthPage) response.headers.set("Cache-Control", "private, no-store");
+  if (isApi || isAuthPage || internalPath.startsWith("/staff/newsletter")) response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }, {
@@ -48,6 +59,17 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   const originalPath = request.nextUrl.pathname;
   const pathname = requestPathname(request);
   const onStaffHost = isStaffHost(request);
+
+  // Recipient links belong to the public site. Keep the token out of Clerk
+  // redirects and the locale pathname header.
+  if (pathname.startsWith("/sms/unsubscribe/")) {
+    return onStaffHost ? staffHostNotFound() : NextResponse.next();
+  }
+
+  // Both MCP routes verify OAuth and the exact audience themselves. Never redirect a client to browser sign-in.
+  if (pathname === staffMcpPath || pathname === newsletterMcpPath) {
+    return NextResponse.next();
+  }
 
   if (useDevelopmentProxy && (pathname === "/__clerk" || pathname.startsWith("/__clerk/"))) {
     return staffProxy(request, event);
@@ -74,7 +96,7 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.redirect(url, 308);
   }
 
-  if (pathname === "/staff" || pathname.startsWith("/staff/") || pathname === "/api/mentoring" || pathname.startsWith("/api/mentoring/")) {
+  if (pathname === "/staff" || pathname.startsWith("/staff/") || isStaffApi(pathname)) {
     return staffProxy(request, event);
   }
 
@@ -110,7 +132,7 @@ function requestPathname(request: NextRequest) {
 
 function toInternalStaffPath(pathname: string, onStaffHost: boolean) {
   if (!onStaffHost) return pathname;
-  if (pathname === "/api/mentoring" || pathname.startsWith("/api/mentoring/")) return pathname;
+  if (isStaffApi(pathname)) return pathname;
   if (pathname === "/__clerk" || pathname.startsWith("/__clerk/")) return pathname;
   if (pathname === "/") return "/staff";
   if (pathname === "/staff" || pathname.startsWith("/staff/")) return pathname;
@@ -118,7 +140,7 @@ function toInternalStaffPath(pathname: string, onStaffHost: boolean) {
 }
 
 function isPublicApi(pathname: string) {
-  return pathname === "/api/contact" || pathname.startsWith("/api/contact/")
+  return pathname.startsWith("/api/newsletter/") || pathname === "/api/contact" || pathname.startsWith("/api/contact/")
     || pathname === "/api/revalidate-videos" || pathname.startsWith("/api/revalidate-videos/");
 }
 
@@ -208,6 +230,9 @@ export const config = {
     "/en/:path*",
     "/staff/:path*",
     "/api/mentoring/:path*",
+    "/api/staff/mcp",
+    "/api/staff/newsletter/:path*",
+    "/api/newsletter/:path*",
     "/api/contact",
     "/api/contact/:path*",
     "/api/revalidate-videos",

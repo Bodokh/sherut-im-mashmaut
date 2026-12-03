@@ -3,7 +3,7 @@ import { booleanSchema, dateTimeSchema, operationIdSchema, phoneSchema, reasonSc
 
 const participant = { operationId: operationIdSchema, participantId: recordIdSchema, expectedVersion: versionSchema, reason: reasonSchema };
 
-export const PARTICIPANT_PROTECTION_FIELDS = ["displayName", "phone", "serviceType", "servicePlace", "serviceRole", "profileNotes", "manualColor", "appointment", "assignment", "lifecycle"] as const;
+export const PARTICIPANT_PROTECTION_FIELDS = ["displayName", "phone", "serviceType", "serviceStage", "servicePlace", "serviceRole", "profileNotes", "manualColor", "appointment", "assignment", "lifecycle"] as const;
 export const CONTACT_PROTECTION_FIELDS = ["method", "outcome", "occurredAt", "notes", "invalidatedAt"] as const;
 const protectionField = z.enum([...PARTICIPANT_PROTECTION_FIELDS, ...CONTACT_PROTECTION_FIELDS], { error: "יש לבחור שדה מוכר להגנה מתוך הרשימה." });
 

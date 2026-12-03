@@ -63,6 +63,7 @@ import {
   SectionEmpty,
   followupFor,
   serviceNames,
+  serviceStageNames,
   useNow,
 } from "./common";
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from "./format";
@@ -764,11 +765,10 @@ function ContactFields({ view }: { view: ParticipantView }) {
           <CardContent className="flex flex-col gap-5">
             <ParticipantIdentity
               name={view.participant.displayName}
-              service={
-                view.participant.serviceType
-                  ? serviceNames[view.participant.serviceType]
-                  : "סוג השירות טרם הוזן"
-              }
+              service={[
+                view.participant.serviceType ? serviceNames[view.participant.serviceType] : "סוג השירות טרם הוזן",
+                view.participant.serviceStage && serviceStageNames[view.participant.serviceStage],
+              ].filter(Boolean).join(" · ")}
             />
             <Separator />
             <FollowupBadge followup={followup} />

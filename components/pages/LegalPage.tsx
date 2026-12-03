@@ -22,7 +22,7 @@ export function LegalPage({ locale, route }: { locale: Locale; route: LegalRoute
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(`${LEGAL_UPDATED_DATE}T00:00:00Z`));
+  }).format(new Date(`${LEGAL_UPDATED_DATE[route]}T00:00:00Z`));
 
   return (
     <>
@@ -31,7 +31,7 @@ export function LegalPage({ locale, route }: { locale: Locale; route: LegalRoute
       <main id="main" className={styles.main}>
         <PublicPageHero locale={locale} route={route} dict={dict} title={dict.routeLabels[route]} lead={copy.lead} kicker={dict.brand.name} compact>
           <p className={styles.updated}>
-            {legal.updatedLabel}{": "}<time dateTime={LEGAL_UPDATED_DATE}>{updated}</time>
+            {legal.updatedLabel}{": "}<time dateTime={LEGAL_UPDATED_DATE[route]}>{updated}</time>
           </p>
         </PublicPageHero>
 

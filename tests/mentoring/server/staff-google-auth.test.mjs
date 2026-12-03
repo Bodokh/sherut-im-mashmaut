@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import * as authValidation from "../../../components/staff/auth/auth-validation.ts";
+import * as authPaths from "../../../lib/staff-auth-paths.ts";
 import * as staffHost from "../../../lib/staff-host.ts";
 import { identityInTransaction, requireIdentity } from "../../../lib/mentoring/server/repository.ts";
 import { serverFailure } from "../../../lib/mentoring/server/db.ts";
@@ -45,6 +46,7 @@ function componentHarness(file, clerkHooks) {
     if (id === "next/link") return { default: "Link" };
     if (id === "lucide-react") return { Info: "Info" };
     if (id === "./auth-frame") return { AuthFrame: "AuthFrame" };
+    if (id === "@/lib/staff-auth-paths") return authPaths;
     if (id === "@/lib/staff-host") return staffHost;
     if (id.startsWith("@/components/staff/ui/")) return new Proxy({}, { get: (_target, key) => key });
     throw new Error(`Unexpected dependency: ${id}`);
@@ -307,4 +309,69 @@ test("Google account-link verification resumes the pending sign-in with the exis
   await elements(tree).find((item) => item.type === "form").props.onSubmit({ preventDefault() {} });
   assert.deepEqual(passwords, [{ password: "existing password" }], "Use the pending provider identifier rather than replacing it.");
   assert.deepEqual(harness.calls, [], "Account-link verification must not reset the pending Google attempt.");
+});
+
+test("newsletter return paths are limited to known staff routes on the configured mount", () => {
+  const id = "9cccfd71-6e88-4560-be9b-f8c115855d76";
+  for (const atRoot of [false, true]) {
+    const mount = atRoot ? "" : "/staff";
+    const base = mount + "/newsletter";
+    const defaults = authPaths.staffAuthPaths(undefined, atRoot);
+    assert.equal(defaults.destination, mount || "/");
+    for (const path of [base, base + "/new", base + "/managers", base + "/connections", base + "/campaigns?draft=" + id + "&revision=2",
+      base + "/" + id, base + "/" + id + "/edit", base + "/" + id + "?revision=32"]) {
+      const paths = authPaths.staffAuthPaths(path, atRoot);
+      assert.equal(paths.destination, path);
+      for (const [name, value] of Object.entries(paths)) {
+        if (name !== "destination") assert.equal(new URL(value, "https://example.test").searchParams.get("returnTo"), path);
+      }
+    }
+    for (const invalid of [[base, base], "https://example.com", "//example.com", base + "/../login", base + "%2fnew",
+      base + "#x", base + "/new?other=x", base + "/connections?other=x", base + "/connections/unknown",
+      base + "/" + id + "?revision=0", base + "/" + id + "?revision=1&other=2",
+      atRoot ? "/staff/newsletter" : "/newsletter"]) {
+      assert.deepEqual(authPaths.staffAuthPaths(invalid, atRoot), defaults);
+    }
+  }
+});
+
+test("a pinned newsletter survives email sign-in, Google callback and extra verification", async () => {
+  for (const atRoot of [false, true]) {
+    const destination = (atRoot ? "" : "/staff") + "/newsletter/9cccfd71-6e88-4560-be9b-f8c115855d76?revision=12";
+    const paths = authPaths.staffAuthPaths(destination, atRoot);
+    const harness = signInHarness();
+    const login = harness.render("SignInForm", { paths });
+    await elements(login).find((item) => item.props.onClick?.name === "signInWithGoogle").props.onClick();
+    assert.equal(harness.calls[1].redirectUrl, destination);
+    assert.equal(harness.calls[1].redirectCallbackUrl, paths.callback);
+
+    const calls = [];
+    const clerk = { loaded: true, async handleRedirectCallback(params) { calls.push(params); } };
+    const callback = componentHarness("google-sign-in-callback", { useClerk: () => clerk });
+    callback.render("GoogleSignInCallback", { paths });
+    await callback.flushEffects();
+    assert.equal(calls[0].signInForceRedirectUrl, destination);
+    assert.equal(calls[0].signUpForceRedirectUrl, destination);
+    assert.equal(calls[0].continueSignUpUrl, paths.signup + "#/continue");
+    assert.equal(calls[0].firstFactorUrl, paths.verifyAccount);
+    assert.equal(calls[0].secondFactorUrl, paths.continueLogin);
+
+    const visits = [];
+    const previous = globalThis.window;
+    globalThis.window = { location: { assign(url) { visits.push(url); } } };
+    try {
+      const email = signInHarness({
+        status: "complete",
+        async finalize({ navigate }) {
+          navigate({ session: {}, decorateUrl: (url) => url });
+          return { error: null };
+        },
+      });
+      await elements(email.render("SignInForm", { paths })).find((item) => item.type === "form").props.onSubmit({ preventDefault() {} });
+      assert.deepEqual(visits, [destination]);
+    } finally {
+      if (previous === undefined) delete globalThis.window;
+      else globalThis.window = previous;
+    }
+  }
 });

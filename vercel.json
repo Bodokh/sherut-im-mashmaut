@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
+      "path": "/api/internal/newsletter",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/internal/mentoring/staff-onboarding",
       "schedule": "*/5 * * * *"
     },

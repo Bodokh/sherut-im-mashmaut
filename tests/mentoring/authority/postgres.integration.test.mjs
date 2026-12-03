@@ -189,6 +189,32 @@ test("real PostgreSQL authority, lifecycle and tombstone boundaries", { skip: !e
     assert.equal((await database.query("SELECT count(*)::int AS count FROM mentoring.grants WHERE organization_id=$1 AND participant_id=$2 AND staff_id=$3", [organizationId, id, outsider.id])).rows[0].count, 0);
   });
 
+  await t.test("service stage is independent of service type and respects field protection", async () => {
+    const id = randomUUID();
+    participantIds.push(id);
+    accepted(await run(mentor, { type: "create_participant", operationId: id,
+      fields: { displayName: "שלב השירות", serviceStage: "before", serviceType: "national" } }));
+    const profile = async () => (await getWorkspace(mentor.authUserId, mentor.email)).participants
+      .find(view => view.participant.id === id).participant;
+    const edit = async fields => run(mentor, { type: "update_participant", operationId: randomUUID(),
+      participantId: id, expectedVersion: (await state(id)).participant.version, fields });
+    assert.equal((await profile()).serviceStage, "before");
+    accepted(await edit({ serviceStage: "during" }));
+    assert.equal((await profile()).serviceType, "national");
+    accepted(await edit({ serviceStage: null }));
+    assert.equal((await profile()).serviceStage, null);
+    accepted(await edit({ serviceStage: "after" }));
+    accepted(await run(ceo, await authority(id, "set_ceo_protection", {
+      resourceId: id, expectedProtectionVersion: null, active: true, fieldPaths: ["serviceStage"],
+    })));
+    denied(await edit({ serviceStage: "before" }), "ceo_protected");
+    accepted(await edit({ serviceType: "military" }));
+    const saved = await profile();
+    assert.equal(saved.serviceStage, "after");
+    assert.equal(saved.serviceType, "military");
+    await assert.rejects(database.query("UPDATE mentoring.participants SET service_stage='unknown' WHERE id=$1", [id]), { code: "23514" });
+  });
+
   await t.test("explicit protection revisions guard selected fields and contact ownership", async () => {
     const id = await participant(coordinator, mentor, coordinator);
     const another = await participant(coordinator, mentor, coordinator);

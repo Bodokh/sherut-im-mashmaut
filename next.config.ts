@@ -66,6 +66,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/", destination: "/he" },
+      { source: "/newsletter/:action(confirm|preferences|unsubscribe)", destination: "/newsletter/he/:action" },
+      { source: "/en/newsletter/:action(confirm|preferences|unsubscribe)", destination: "/newsletter/en/:action" },
       { source: "/about", destination: "/he/about" },
       { source: "/lectures", destination: "/he/lectures" },
       { source: "/guidance", destination: "/he/guidance" },

@@ -2,7 +2,7 @@ import { SITE_ORIGIN } from "./site-origin";
 
 const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-type Env = NodeJS.ProcessEnv;
+type Env = Readonly<Record<string, string | undefined>>;
 
 /** Hostname only, for example `staff.imashmaut.co.il`. Scheme, path, and port are ignored. */
 export function configuredStaffHost(env: Env = process.env): string | null {
@@ -20,9 +20,13 @@ export function isConfiguredStaffHost(hostHeader: string | null | undefined, env
   return hostHeader.trim().toLowerCase().replace(/:\d+$/, "") === configured;
 }
 
+export const staffMcpPath = "/api/staff/mcp";
+export const newsletterMcpPath = "/api/staff/newsletter/mcp";
+
 /** True when this build should publish staff URLs at the subdomain root. */
-export function staffPathsAtRoot(env: Env = process.env): boolean {
-  return configuredStaffHost(env) !== null;
+export function staffPathsAtRoot(env?: Env): boolean {
+  // Next inlines direct NEXT_PUBLIC_ references in client bundles.
+  return configuredStaffHost(env ?? { NEXT_PUBLIC_STAFF_HOST: process.env.NEXT_PUBLIC_STAFF_HOST }) !== null;
 }
 
 /** `/staff/participants?x=1` → `/participants?x=1` when the staff app is mounted at the subdomain root. */

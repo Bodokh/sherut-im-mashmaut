@@ -35,7 +35,7 @@ export function accountBindingFailure(request: Request, verifiedUserId: string):
 const MAX_COMMAND_BYTES = 256 * 1024;
 
 /** JSON-only, same-origin commands. Never trust a client-supplied actor or role. */
-export async function readCommandBody(request: Request): Promise<
+export async function readCommandBody(request: Request, maxBytes = MAX_COMMAND_BYTES): Promise<
   { ok: true; value: unknown } | ApiFailure
 > {
   const origin = request.headers.get("origin");
@@ -43,6 +43,12 @@ export async function readCommandBody(request: Request): Promise<
   if (origin !== new URL(request.url).origin || (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")) {
     return { ok: false, error: { code: "forbidden", message: "לא ניתן לשלוח פעולה ממקור חיצוני." } };
   }
+  return readJsonBody(request, maxBytes);
+}
+
+export async function readJsonBody(request: Request, maxBytes: number): Promise<
+  { ok: true; value: unknown } | ApiFailure
+> {
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return { ok: false, error: { code: "validation", message: "יש לשלוח פעולה בפורמט הנתמך." } };
   }
@@ -55,7 +61,7 @@ export async function readCommandBody(request: Request): Promise<
       const chunk = await reader.read();
       if (chunk.done) break;
       bytes += chunk.value.byteLength;
-      if (bytes > MAX_COMMAND_BYTES) {
+      if (bytes > maxBytes) {
         await reader.cancel();
         return { ok: false, error: { code: "validation", message: "הפעולה גדולה מדי. יש לקצר את התוכן ולנסות שוב." } };
       }

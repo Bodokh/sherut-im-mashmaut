@@ -3,7 +3,7 @@ import type { LegalRouteKey } from "@/lib/routes";
 import { heLegal } from "./legal/he";
 import { enLegal } from "./legal/en";
 
-export const LEGAL_UPDATED_DATE = "2026-10-27";
+export const LEGAL_UPDATED_DATE = { privacy: "2026-12-03", terms: "2026-10-27", accessibility: "2026-10-27" } as const;
 
 export type LegalSection = {
   id: string;

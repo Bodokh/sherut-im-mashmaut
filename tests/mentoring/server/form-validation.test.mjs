@@ -123,13 +123,19 @@ test("optional participant profile fields retain their established empty and nul
   assert.equal(parseCommand({ type: "create_participant", operationId: id(), fields: {} }).ok, true);
   for (const type of ["create_participant", "update_participant"]) {
     const command = make(type);
-    for (const field of ["displayName", "phone", "serviceType", "servicePlace", "serviceRole", "profileNotes"]) {
+    for (const field of ["displayName", "phone", "serviceType", "serviceStage", "servicePlace", "serviceRole", "profileNotes"]) {
       assert.equal(parseCommand(set(command, `fields.${field}`, undefined)).ok, true, `${type}.${field} remains optional`);
     }
-    for (const field of ["phone", "serviceType", "servicePlace", "serviceRole", "profileNotes"]) assert.equal(parseCommand(set(command, `fields.${field}`, null)).ok, true);
+    for (const field of ["phone", "serviceType", "serviceStage", "servicePlace", "serviceRole", "profileNotes"]) assert.equal(parseCommand(set(command, `fields.${field}`, null)).ok, true);
     assert.equal(parseCommand(set(command, "fields.displayName", "  ")).ok, true);
     rejected(set(command, "fields.displayName", null), "fields.displayName");
     rejected(set(command, "fields.serviceType", "other"), "fields.serviceType");
+    for (const value of ["before", "during", "after"]) {
+      assert.equal(parseCommand(set(command, "fields.serviceStage", value)).ok, true);
+    }
+    for (const value of ["military", "unknown", "", ["before", "during"]]) {
+      rejected(set(command, "fields.serviceStage", value), "fields.serviceStage");
+    }
     rejected(set(command, "fields.extra", "untrusted"), "fields");
   }
   rejected(set(make("update_participant"), "fields", {}), "fields");

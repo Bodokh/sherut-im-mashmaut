@@ -8,6 +8,7 @@ export const participantProtectionFields = {
   displayName: "שם החניכה",
   phone: "טלפון",
   serviceType: "סוג השירות",
+  serviceStage: "שלב השירות",
   servicePlace: "מקום השירות",
   serviceRole: "תפקיד בשירות",
   profileNotes: "מידע נוסף לליווי",

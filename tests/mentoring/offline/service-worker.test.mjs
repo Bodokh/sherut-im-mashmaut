@@ -60,7 +60,7 @@ function assertNormalizedProxyResponse(actual, expected) {
   assert.deepEqual([...actual.headers], [...headers], "Only body transport headers may be removed.");
 }
 
-function harness(fetcher = async () => { throw new TypeError("offline"); }, { beforeCachePut, sourceOverride = source, navigatorOnline = true, cacheUnavailable = false, scope } = {}) {
+function harness(fetcher = async () => { throw new TypeError("offline"); }, { beforeCachePut, sourceOverride = source, navigatorOnline = true, cacheUnavailable = false, scope, workerOrigin = origin } = {}) {
   const listeners = new Map();
   const stores = new Map();
   const requests = [];
@@ -87,7 +87,7 @@ function harness(fetcher = async () => { throw new TypeError("offline"); }, { be
     caches,
     fetch: async (request, options) => { requests.push({ url: absolute(request), request, options }); return fetcher(request, options); },
     self: {
-      location: { origin },
+      location: { origin: workerOrigin },
       ...(scope ? { registration: { scope } } : {}),
       addEventListener(name, handler) { listeners.set(name, handler); },
       async skipWaiting() { ++skipped; },
@@ -959,4 +959,19 @@ test("a root-scoped worker uses /offline and controls the staff host without the
   assert.equal(offline.status, 503);
   assert.match(offlineHtml, /href="\/"/);
   assert.doesNotMatch(offlineHtml, /\/staff/);
+});
+
+test("local Next chunks refresh across builds and keep the latest offline fallback", async () => {
+  const workerOrigin = "http://localhost:43176";
+  const chunk = workerOrigin + "/_next/static/chunks/app/staff/newsletter/page.js";
+  let version = "before";
+  const worker = harness(async () => {
+    if (!version) throw new TypeError("offline");
+    return new Response(version);
+  }, { workerOrigin });
+  assert.equal(await (await worker.fetchAndSettle(chunk)).text(), "before");
+  version = "after";
+  assert.equal(await (await worker.fetchAndSettle(chunk)).text(), "after");
+  version = "";
+  assert.equal(await (await worker.fetchAndSettle(chunk)).text(), "after");
 });

@@ -6,6 +6,13 @@ import { fileURLToPath } from "node:url";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith("@/")) {
+      const target = new URL("../../../" + specifier.slice(2), import.meta.url);
+      for (const suffix of [".ts", "/index.ts"]) {
+        const candidate = new URL(target.href + suffix);
+        if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
+      }
+    }
     try {
       return nextResolve(specifier, context);
     } catch (error) {

@@ -46,7 +46,7 @@ import { InlineError } from "./common";
 import { DraftStatus, useFormDraft } from "./form-draft";
 import { DraftRecovery } from "./draft-recovery";
 import { RecoveredDraft } from "./recovered-draft";
-import { assignmentScope, canCreateParticipant, canEditParticipant, changedParticipantFields, createdParticipantFields, fieldIsProtected, initialAssignmentCoordinator, mentorsForCoordinator, participantFieldNames, participantFormFields, participantInputError, type ParticipantFieldName } from "./participant-form-state";
+import { assignmentScope, canCreateParticipant, canEditParticipant, changedParticipantFields, createdParticipantFields, fieldIsProtected, initialAssignmentCoordinator, mentorsForCoordinator, participantFieldNames, participantFormFields, participantInputError, serviceStageLabel, serviceStageNames, type ParticipantFieldName } from "./participant-form-state";
 
 export function ParticipantEditor({ view }: { view?: ParticipantView }) {
   const { snapshot } = useWorkspace();
@@ -121,6 +121,7 @@ function ParticipantProfileForm({
       displayName: view?.participant.displayName ?? "",
       phone: normalizePhoneNumber(view?.participant.phone) ?? view?.participant.phone ?? "",
       serviceType: view?.participant.serviceType ?? "unknown",
+      serviceStage: view?.participant.serviceStage ?? "unknown",
       servicePlace: view?.participant.servicePlace ?? "",
       serviceRole: view?.participant.serviceRole ?? "",
       profileNotes: view?.participant.profileNotes ?? "",
@@ -144,7 +145,7 @@ function ParticipantProfileForm({
     event.preventDefault();
     if (busy || !draft.hydrated || stale || !editable) return;
     const inputError = participantInputError(values, (field) => locked(field) || Boolean(view && field === "phone" && !("phone" in changedFields)));
-    if (inputError) { setFieldError(inputError); document.getElementById(`participant-${{ displayName: "name", phone: "phone", serviceType: "service", servicePlace: "place", serviceRole: "role", profileNotes: "notes" }[inputError.field]}`)?.focus(); return; }
+    if (inputError) { setFieldError(inputError); document.getElementById(`participant-${{ displayName: "name", phone: "phone", serviceType: "service", serviceStage: "stage", servicePlace: "place", serviceRole: "role", profileNotes: "notes" }[inputError.field]}`)?.focus(); return; }
     if (!hasChanges) { setError("לא בוצע שינוי בפרטים."); return; }
     const fields = view ? changedFields : createdParticipantFields(values);
     const payload = view
@@ -160,7 +161,7 @@ function ParticipantProfileForm({
       const field = validation.error.field?.split(".").at(-1);
       if (field && participantFieldNames.includes(field as ParticipantFieldName)) {
         setFieldError({ field, message: validation.error.message });
-        const ids: Record<string, string> = { displayName: "name", phone: "phone", serviceType: "service", servicePlace: "place", serviceRole: "role", profileNotes: "notes" };
+        const ids: Record<string, string> = { displayName: "name", phone: "phone", serviceType: "service", serviceStage: "stage", servicePlace: "place", serviceRole: "role", profileNotes: "notes" };
         document.getElementById(`participant-${ids[field]}`)?.focus();
       } else setError(validation.error.message);
       return;
@@ -223,6 +224,8 @@ function ParticipantProfileForm({
           <dd dir="ltr">{values.phone || "טרם הוזן"}</dd>
           <dt>סוג השירות</dt>
           <dd>{values.serviceType === "national" ? "שירות לאומי" : values.serviceType === "military" ? "שירות צבאי" : values.serviceType === "unknown" || !values.serviceType ? "טרם נבחר" : values.serviceType}</dd>
+          <dt>שלב השירות</dt>
+          <dd>{serviceStageLabel(values.serviceStage)}</dd>
           <dt>מקום השירות</dt>
           <dd className="whitespace-pre-wrap break-words">{values.servicePlace || "טרם הוזן"}</dd>
           <dt>תפקיד במסגרת השירות</dt>
@@ -267,6 +270,11 @@ function ParticipantProfileForm({
                   : values.serviceType === "military"
                     ? "שירות צבאי"
                     : "טרם נבחר",
+            },
+            {
+              label: "שלב השירות",
+              current: serviceStageLabel(view.participant.serviceStage),
+              draft: serviceStageLabel(values.serviceStage),
             },
             {
               label: "מקום השירות",
@@ -321,6 +329,38 @@ function ParticipantProfileForm({
             />
           {fieldError?.field === "phone" && <p id="participant-phone-error" role="alert" className="text-sm text-destructive">{fieldError.message}</p>}
           </Field>
+          <fieldset
+            disabled={locked("serviceStage")}
+            className="min-w-0 border-0 p-0 disabled:opacity-60 sm:col-span-2"
+            aria-labelledby="participant-stage-label"
+            aria-describedby={fieldError?.field === "serviceStage" ? "participant-stage-error" : undefined}
+          >
+            <div className="flex items-center justify-between gap-2 text-sm font-medium">
+              <span id="participant-stage-label">שלב השירות</span>
+              <button type="button" className="min-h-11 px-2 text-xs text-muted-foreground underline underline-offset-4 disabled:invisible"
+                disabled={values.serviceStage === "unknown" || locked("serviceStage")}
+                onClick={() => update("serviceStage", "unknown")}>
+                ניקוי בחירה
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {Object.entries(serviceStageNames).map(([stage, label], index) => (
+                <label key={stage} className="flex min-h-12 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-input px-1 py-2 text-center text-sm font-medium sm:flex-row has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed">
+                  <input
+                    id={index === 0 ? "participant-stage" : undefined}
+                    type="radio"
+                    name="serviceStage"
+                    value={stage}
+                    checked={values.serviceStage === stage}
+                    onChange={() => update("serviceStage", stage)}
+                    className="size-4 shrink-0 accent-primary"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {fieldError?.field === "serviceStage" && <p id="participant-stage-error" role="alert" className="mt-1 text-sm text-destructive">{fieldError.message}</p>}
+          </fieldset>
           <Field data-disabled={locked("serviceType")}>
             <FieldLabel htmlFor="participant-service">סוג השירות</FieldLabel>
             <Select

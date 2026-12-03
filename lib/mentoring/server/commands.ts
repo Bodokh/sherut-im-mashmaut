@@ -47,14 +47,14 @@ async function cancelReminders(client: PoolClient, organizationId: string, parti
 }
 
 const fieldColumns: Record<keyof ParticipantFields, string> = {
-  displayName: "display_name", phone: "phone", serviceType: "service_type", servicePlace: "service_place", serviceRole: "service_role", profileNotes: "profile_notes",
+  displayName: "display_name", phone: "phone", serviceType: "service_type", serviceStage: "service_stage", servicePlace: "service_place", serviceRole: "service_role", profileNotes: "profile_notes",
 };
 
 async function createParticipant(client: PoolClient, actor: StaffProfile, command: Extract<MentoringCommand, { type: "create_participant" }>, now: string): Promise<CommandResult> {
   const id = command.operationId;
   const fields = command.fields;
   if (!await reserveResource(client, actor, id, "participant")) return failure("conflict", "מזהה הפעולה כבר משויך לרשומה אחרת. יש ליצור פעולה חדשה.");
-  const inserted = await client.query("INSERT INTO mentoring.participants (id,organization_id,display_name,phone,service_type,service_place,service_role,profile_notes,created_by,last_ceo_version,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp(),clock_timestamp()) ON CONFLICT (id) DO NOTHING RETURNING id", [id, actor.organizationId, fields.displayName?.trim() || "חניכה ללא שם", fields.phone || null, fields.serviceType ?? null, fields.servicePlace || null, fields.serviceRole || null, fields.profileNotes || null, actor.id, actor.role === "ceo" ? 1 : 0]);
+  const inserted = await client.query("INSERT INTO mentoring.participants (id,organization_id,display_name,phone,service_type,service_stage,service_place,service_role,profile_notes,created_by,last_ceo_version,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,clock_timestamp(),clock_timestamp()) ON CONFLICT (id) DO NOTHING RETURNING id", [id, actor.organizationId, fields.displayName?.trim() || "חניכה ללא שם", fields.phone || null, fields.serviceType ?? null, fields.serviceStage ?? null, fields.servicePlace || null, fields.serviceRole || null, fields.profileNotes || null, actor.id, actor.role === "ceo" ? 1 : 0]);
   if (inserted.rowCount !== 1) return failure("conflict", "מזהה החניכה כבר קיים. יש ליצור פעולה חדשה.");
   if (actor.role === "mentor") {
     // The authenticated membership owns the new card. Never accept assignment

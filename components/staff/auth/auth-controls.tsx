@@ -44,11 +44,11 @@ export function CodeField({ value, onChange, onBlur, disabled, invalid, error, d
   );
 }
 
-export function SignedInActions() {
+export function SignedInActions({ destination = staffPublicPath("/staff") }: { destination?: string } = {}) {
   return (
     <div className="flex flex-col gap-5">
       <Alert><ShieldCheck aria-hidden /><AlertDescription>החשבון מחובר. הגישה למידע נפתחת לאחר אישור הצטרפות לצוות.</AlertDescription></Alert>
-      <Button size="lg" nativeButton={false} render={<Link href={staffPublicPath("/staff")} />}>המשך למרחב הליווי<ArrowLeft aria-hidden data-icon="inline-end" /></Button>
+      <Button size="lg" nativeButton={false} render={<Link href={destination} />}>{destination.includes("/newsletter") ? "המשך למרחב הדיוור" : "המשך למרחב הליווי"}<ArrowLeft aria-hidden data-icon="inline-end" /></Button>
       <Button variant="ghost" nativeButton={false} render={<Link href={staffPublicPath("/staff/logout")} />}>יציאה מהחשבון</Button>
     </div>
   );

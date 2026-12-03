@@ -70,3 +70,9 @@ test("staff access recovery identifies the person from the draft key before show
   assert.deepEqual(document.rows, [{ label: "חבר/ת הצוות בטיוטה", value: "החונכת" }, { label: "גישה פעילה", value: "לא" }]);
   assert.equal(document.title, "טיוטת שינוי גישה לצוות · החונכת");
 });
+
+test("recovered participant stages display the Hebrew choice and preserve ordinary notes", () => {
+  const document = recoveredDocument("participant-profile:accepted", saved({ serviceStage: "during", profileNotes: "during" }), snapshot);
+  assert.ok(document.rows.some(row => row.label === "שלב השירות" && row.value === "תוך כדי שירות"));
+  assert.ok(document.rows.some(row => row.value === "during"));
+});

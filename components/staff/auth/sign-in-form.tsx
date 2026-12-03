@@ -7,7 +7,7 @@ import { AuthFrame } from "./auth-frame";
 import { AuthError, CodeField, SignedInActions, SubmitButton, authErrorMessage, useResendCooldown } from "./auth-controls";
 import { authErrorFields, validateAuthInput, type AuthField, type AuthFieldErrors, type AuthStage } from "./auth-validation";
 import { Button } from "@/components/staff/ui/button";
-import { staffPublicPath } from "@/lib/staff-host";
+import { staffAuthPaths, type StaffAuthPaths } from "@/lib/staff-auth-paths";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/staff/ui/field";
 import { Input } from "@/components/staff/ui/input";
 
@@ -17,7 +17,7 @@ function focusRecoveryEmail(input: HTMLInputElement | null) {
   input?.focus();
 }
 
-export function SignInForm({ googleResult }: { googleResult?: string } = {}) {
+export function SignInForm({ googleResult, paths = staffAuthPaths() }: { googleResult?: string; paths?: StaffAuthPaths } = {}) {
   const { signIn, fetchStatus } = useSignIn();
   const { isLoaded, isSignedIn } = useAuth();
   const [stage, setStage] = useState<AuthStage>(googleResult === "continue" ? "google-verification" : googleResult === "verify-account" ? "google-account" : "password");
@@ -54,8 +54,8 @@ export function SignInForm({ googleResult }: { googleResult?: string } = {}) {
           setMessage("נדרשת השלמת הגדרה נוספת בחשבון. יש לפנות להנהלה לפני הכניסה למידע.");
           return;
         }
-        // Only the provider-generated decoration of our fixed internal destination is used.
-        window.location.assign(decorateUrl(staffPublicPath("/staff")));
+        // Only the provider-generated decoration of our validated staff destination is used.
+        window.location.assign(decorateUrl(paths.destination));
       },
     });
     if (error) fail(error);
@@ -144,8 +144,8 @@ export function SignInForm({ googleResult }: { googleResult?: string } = {}) {
       setFieldErrors({});
       const { error } = await signIn.sso({
         strategy: "oauth_google",
-        redirectUrl: staffPublicPath("/staff"),
-        redirectCallbackUrl: staffPublicPath("/staff/login/google-callback"),
+        redirectUrl: paths.destination,
+        redirectCallbackUrl: paths.callback,
         oidcPrompt: "select_account",
       });
       if (error) fail(error);
@@ -171,8 +171,8 @@ export function SignInForm({ googleResult }: { googleResult?: string } = {}) {
   const description = stage === "recovery-email" ? "יש להזין את כתובת הדוא״ל של חשבון הצוות כדי לקבל קוד לאיפוס הסיסמה." : verifying || stage === "google-verification" ? "נשלים את האימות כדי להמשיך למרחב הליווי." : recovering ? "אימות החשבון מאפשר לבחור סיסמה חדשה." : "נכנסים עם Google או עם כתובת הדוא״ל והסיסמה של חשבון הצוות.";
 
   return (
-    <AuthFrame variant="login" title={title} description={description} footer={<p className="text-sm text-muted-foreground">עדיין אין לך חשבון? <Link href={staffPublicPath("/staff/signup")} className="font-medium text-primary underline-offset-4 hover:underline">יצירת חשבון לצוות</Link></p>}>
-      {isSignedIn ? <SignedInActions /> : (
+    <AuthFrame variant="login" title={title} description={description} footer={<p className="text-sm text-muted-foreground">עדיין אין לך חשבון? <Link href={paths.signup} className="font-medium text-primary underline-offset-4 hover:underline">יצירת חשבון לצוות</Link></p>}>
+      {isSignedIn ? <SignedInActions destination={paths.destination} /> : (
         <form method="post" onSubmit={submit} noValidate aria-busy={pending}>
           <FieldGroup>
             {stage === "password" && <>

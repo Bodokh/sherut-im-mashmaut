@@ -223,7 +223,7 @@ export function applyOptimisticCommand(snapshot: WorkspaceSnapshot, operation: O
     const assignment = actor.role === "mentor" ? { id: command.operationId, organizationId: actor.organizationId, participantId: command.operationId,
       mentorId: actor.id, coordinatorId: coordinator?.id ?? null, assignedAt: at, followupAnchorAt: at, version: 1 } : null;
     const view: View = { participant: { id: command.operationId, organizationId: actor.organizationId, displayName: fields.displayName ?? "", phone: fields.phone ?? null,
-      serviceType: fields.serviceType ?? null, servicePlace: fields.servicePlace ?? null, serviceRole: fields.serviceRole ?? null, profileNotes: fields.profileNotes ?? null,
+      serviceType: fields.serviceType ?? null, serviceStage: fields.serviceStage ?? null, servicePlace: fields.servicePlace ?? null, serviceRole: fields.serviceRole ?? null, profileNotes: fields.profileNotes ?? null,
       lifecycle: "active", version: 1, createdAt: at, createdBy: actor.id, localPending: !accepted, localCreatedByStaffId: actor.id },
       allowedActions: actor.role === "ceo" ? ["view", "edit", "approve", "delete"] : actor.role === "coordinator" ? ["view", "edit", "approve"] : ["view", "edit"],
       assignment, acceptedAssignment: accepted ? assignment : null, nextAppointment: null, contacts: [], reviews: [], manualColor: null, manualColorAt: null, protections: [] };

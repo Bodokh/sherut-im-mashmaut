@@ -66,7 +66,7 @@ import { operationalCommandIssue } from "./operational-form-state";
 import { RecoveryControls } from "./recovery-controls";
 import { RecycleBinView } from "./authority-controls";
 import { canReviewParticipant, contactReviewState } from "./management-command-state";
-import { useNow } from "./common";
+import { serviceStageNames, useNow } from "./common";
 import { contactHasAcceptedBaseline } from "./contact-correction-state";
 
 const roleLabels: Record<StaffRole, string> = {
@@ -106,7 +106,7 @@ const savedActionLabels = new Map<string, string>([
 
 const savedFieldLabels = new Map<string, string>([
   ["displayName", "שם החניכה"], ["phone", "טלפון"],
-  ["serviceType", "סוג שירות"], ["servicePlace", "מקום השירות"],
+  ["serviceType", "סוג שירות"], ["serviceStage", "שלב השירות"], ["servicePlace", "מקום השירות"],
   ["serviceRole", "תפקיד בשירות"], ["profileNotes", "הערות לכרטיס"],
   ["mentorId", "חונך/ת"], ["coordinatorId", "רכז/ת"],
   ["method", "דרך הקשר"], ["outcome", "תוצאת הקשר"],
@@ -116,6 +116,7 @@ const savedFieldLabels = new Map<string, string>([
 ]);
 
 const savedValueLabels = new Map<string, string>([
+  ...Object.entries(serviceStageNames),
   ["national", "שירות לאומי"], ["military", "שירות צבאי"],
   ["phone", "שיחה טלפונית"], ["in_person", "פגישה פנים אל פנים"],
   ["completed", "הקשר התקיים"], ["no_answer", "לא היה מענה"],
@@ -132,7 +133,7 @@ function savedFieldValue(key: string, value: unknown, staff: readonly StaffProfi
       return staff.find((member) => member.id === value)?.displayName ?? "שם לא זמין ברשימת הצוות הנוכחית";
     }
     if (key === "occurredAt" || key === "nextAppointmentAt") return formatDate(value);
-    if (["serviceType", "method", "outcome", "manualColor", "decision"].includes(key)) {
+    if (["serviceType", "serviceStage", "method", "outcome", "manualColor", "decision"].includes(key)) {
       return savedValueLabels.get(value) ?? value;
     }
     return value;
@@ -390,7 +391,10 @@ export function ReviewsView() {
                       {participant.displayName}
                     </Link>
                   </CardTitle>
-                  <CardDescription>גרסה {contact.revision} · {formatDate(contact.occurredAt)}</CardDescription>
+                  <CardDescription>
+                    {participant.serviceStage && <>{serviceStageNames[participant.serviceStage]} · </>}
+                    גרסה {contact.revision} · {formatDate(contact.occurredAt)}
+                  </CardDescription>
                   <CardAction>
                     <Badge variant={approved ? "secondary" : "outline"}>
                       {invalidated ? "דיווח שבוטל" : pendingContact ? "הדיווח ממתין לאישור המערכת" : pendingReview ? "החלטת הבדיקה ממתינה לאישור המערכת" : reviewAwaitingSnapshot ? "החלטת הבדיקה ממתינה לעדכון הכרטיס" : approved ? "אושר" : review?.decision === "returned_for_correction" ? "להשלמה" : "ממתין לבדיקה"}

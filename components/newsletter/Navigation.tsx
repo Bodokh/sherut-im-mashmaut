@@ -1,0 +1,80 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { BookUser, ChartNoAxesCombined, Files, House, LogOut, MessageSquareText, Plug, Users, UsersRound } from "lucide-react";
+import { localeInfo, type StudioLocale } from "@local/newsletter-studio/locale";
+import { NewsletterFrame } from "@/components/mentoring/staff-frame";
+import { resolveStaffIdentity } from "@/lib/mentoring/server/repository";
+import { staffPublicPath } from "@/lib/staff-host";
+import { studioText } from "@/lib/newsletter/locale";
+import { LocaleSwitch } from "./LocaleSwitch";
+import styles from "./Studio.module.css";
+
+const tabs = [
+  ["", "drafts", Files],
+  ["/audience", "audience", UsersRound],
+  ["/campaigns", "campaigns", ChartNoAxesCombined],
+  ["/contacts", "contacts", BookUser],
+  ["/sms", "sms", MessageSquareText],
+  ["/connections", "connections", Plug],
+] as const;
+
+export async function NewsletterNavigation({ current, locale, userId, children }: {
+  current: (typeof tabs)[number][0] | "/managers";
+  locale: StudioLocale;
+  userId: string;
+  children: ReactNode;
+}) {
+  // Use only the already-bound identity. A newsletter grant does not establish
+  // a mentoring membership. Each page has already checked its own permissions.
+  const member = await resolveStaffIdentity(userId);
+  const ceo = member?.role === "ceo";
+  const he = locale === "he";
+  const copy = {
+    ...studioText[locale],
+    contacts: he ? "אנשי קשר ורשימות" : "Contacts and lists",
+    sms: "SMS",
+    connections: he ? "חיבורי MCP" : "MCP connections",
+    ...(ceo && { audience: he ? "מנויים ופלחים" : "Subscribers", campaigns: he ? "קמפיינים במייל" : "Email campaigns" }),
+  };
+  const { languageTag, dir } = localeInfo(locale);
+  const content = (
+    <div lang={languageTag} dir={dir} className="mx-auto w-full max-w-6xl px-4 py-5 text-[#102d40]">
+      {!member && (
+        <nav className={styles.utilities} aria-label={copy.staff}>
+          <Link href={staffPublicPath("/staff")} prefetch={false}><House size={16} aria-hidden />{copy.staff}</Link>
+          <Link href={staffPublicPath("/staff/logout")} prefetch={false}><LogOut size={16} aria-hidden />{copy.signOut}</Link>
+        </nav>
+      )}
+      <nav aria-label={copy.studio} className={styles.navigation}>
+        <div className={styles.tabs}>
+          {tabs.map(([path, label, Icon]) => {
+            if (!ceo && (path === "/contacts" || path === "/sms")) return null;
+            return (
+              <Link key={path} href={staffPublicPath("/staff/newsletter" + path)} prefetch={false}
+                aria-current={current === path ? "page" : undefined}
+                className={styles.tab}>
+                <Icon size={17} aria-hidden />{copy[label]}
+              </Link>
+            );
+          })}
+        </div>
+        {!member && <LocaleSwitch locale={locale} />}
+      </nav>
+      <div className={current === "/managers" ? "space-y-6" : undefined}>{children}</div>
+    </div>
+  );
+  const toolbar = member && (
+    <div className={styles.staffTools} lang={languageTag} dir={dir}>
+      {ceo && <Link href={staffPublicPath("/staff/newsletter/managers")} prefetch={false} aria-label={copy.permissions}
+        aria-current={current === "/managers" ? "page" : undefined}>
+        <Users size={17} aria-hidden /><span className="hidden sm:inline">{copy.permissions}</span>
+      </Link>}
+      <LocaleSwitch locale={locale} />
+    </div>
+  );
+  return (
+    <NewsletterFrame userId={userId} member={member && { displayName: member.displayName, role: member.role }} toolbar={toolbar}>
+      {content}
+    </NewsletterFrame>
+  );
+}

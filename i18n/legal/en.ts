@@ -108,9 +108,10 @@ export const enLegal: LegalDictionary = {
           id: "choice-and-purpose",
           title: "Your choice and how we use information",
           paragraphs: [
-            "You have no legal obligation to provide details through website forms. Providing them is voluntary. A name, email address and message are required to submit a form. Without these details you cannot submit it, and without a suitable contact method we may be unable to reply or provide the requested service. You can also contact us by phone. Additional information for mentoring is provided according to the need and explanation given as part of that service.",
+            "You have no legal obligation to provide details through website forms. Providing them is voluntary. A name, email address and message are required for an enquiry. Without these details you cannot submit it, and without a suitable contact method we may be unable to reply or provide the requested service. You can also contact us by phone. Additional information for mentoring is provided according to the need and explanation given as part of that service.",
             "We use information to answer enquiries, coordinate lectures and activities, handle requests for mentoring, volunteering, partnerships and donations, and manage mentoring, follow-up and activity-related reminders. Technical information supports operation, security and troubleshooting. Necessary information may also be used to meet legal obligations and resolve disputes.",
             "An enquiry does not automatically subscribe you to marketing. Any advertising messages are subject to the consent required and applicable law. Do not put card details, passwords, medical documents or unnecessary information about other people in free-text fields.",
+            "Newsletter signup is optional. We store your email address, signup source, confirmation, language and topic choices. We use Resend to deliver newsletters and may record delivery, opens and link clicks to measure engagement. Use the links in each newsletter to update your choices or unsubscribe. We keep a record of opt-outs, complaints and permanent delivery failures to prevent further unwanted email.",
           ],
         },
         {

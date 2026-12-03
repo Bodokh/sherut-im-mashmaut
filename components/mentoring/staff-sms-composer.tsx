@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { staffPublicPath } from "@/lib/staff-host";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, MessageSquare, RefreshCw, Send, WifiOff } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/staff/ui/alert";
@@ -131,7 +133,12 @@ function StaffSmsForm({ snapshot, isOnline, submitOnline, refresh, scope }: Omit
   }
 
   return <Card>
-    <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare className="size-5" aria-hidden="true" />הודעות SMS לצוות</CardTitle><CardDescription>שליחת הודעה לצוות הנבחר או לכל אנשי הצוות הזמינים. מספר טלפון משותף יקבל הודעה אחת.</CardDescription></CardHeader>
+    <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare className="size-5" aria-hidden="true" />הודעות SMS לצוות</CardTitle><CardDescription>שליחת הודעה לצוות הנבחר או לכל אנשי הצוות הזמינים. מספר טלפון משותף יקבל הודעה אחת.</CardDescription>
+      {isOnline && <nav className="flex flex-wrap gap-x-5 text-sm font-medium text-ink-800" aria-label="דיוור לרשימות חיצוניות">
+        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href={staffPublicPath("/staff/newsletter/contacts")} prefetch={false}>אנשי קשר ורשימות</Link>
+        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href={staffPublicPath("/staff/newsletter/sms")} prefetch={false}>שליחת SMS לרשימות</Link>
+      </nav>}
+    </CardHeader>
     <CardContent className="space-y-6">
       {!isOnline && <Alert><WifiOff /><AlertTitle>נדרש חיבור לשליחת הודעה</AlertTitle><AlertDescription>הודעות יזומות לצוות אינן נשמרות במכשיר לשליחה מאוחרת.</AlertDescription></Alert>}
       <div aria-live="polite" aria-atomic="true">{notice && <Alert><CheckCircle2 /><AlertTitle>מצב ההודעה</AlertTitle><AlertDescription>{notice}</AlertDescription></Alert>}<InlineError message={error} /></div>

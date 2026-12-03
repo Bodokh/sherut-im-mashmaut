@@ -138,7 +138,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (!isPublicAsset(url)) return;
-  const networkFirst = isClerkPublicScript(url);
+  // Local Next dev chunks reuse URLs across builds. Keep the most recent
+  // successful response for offline use without pinning a previous build.
+  const localChunk = url.pathname.startsWith("/_next/static/") &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const networkFirst = localChunk || isClerkPublicScript(url);
   event.respondWith((async () => {
     const cache = await caches.open(CACHE).catch(() => null);
     if (!networkFirst) {

@@ -351,6 +351,21 @@ test("unanswered attempts preserve appointment and weekly anchor while completed
   assert.equal(afterContact.participants[0].manualColor, "green");
 });
 
+test("service stage survives offline creation, partial updates and explicit clearing", async () => {
+  const { store, scope, snapshot } = await setup(fixture("user_test_A", "coordinator"));
+  const participantId = crypto.randomUUID();
+  const current = async () => projectWorkspace(snapshot, await store.operations(scope))
+    .participants.find(view => view.participant.id === participantId).participant;
+  await store.enqueue(scope, { type: "create_participant", operationId: participantId,
+    fields: { displayName: "בדיקה", serviceType: "national", serviceStage: "before" } });
+  assert.equal((await current()).serviceStage, "before");
+  for (const [fields, expected] of [[{ serviceStage: "during" }, "during"], [{ profileNotes: "עדכון" }, "during"], [{ serviceStage: null }, null]]) {
+    await store.enqueue(scope, { ...update(), participantId, expectedVersion: (await current()).version, fields });
+    assert.equal((await current()).serviceStage, expected);
+    assert.equal((await current()).serviceType, "national");
+  }
+});
+
 test("offline creation uses the real deterministic participant identifier for subsequent immutable edits", async () => {
   const { store, scope, snapshot } = await setup(fixture("user_test_A", "coordinator"));
   const create = { type: "create_participant", operationId: crypto.randomUUID(), fields: { displayName: "חדשה" } };

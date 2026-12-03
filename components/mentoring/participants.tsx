@@ -59,12 +59,14 @@ import {
   serviceNames,
   useNow,
 } from "./common";
+import { serviceStageNames } from "./participant-form-state";
 import { formatDateTime } from "./format";
 import { AssignmentEditor, ParticipantEditor } from "./participant-forms";
 import { AppointmentReviewWarning, ContactCorrectionActions, ContactFollowupActions } from "./contact-corrections";
 import { ParticipantAuthorityControls } from "./authority-controls";
 import { ParticipantHistory } from "./participant-history";
 import { TrackingCardPanel } from "./tracking-card";
+import { filterParticipants, stageLabels } from "./service-stage-state";
 import { canUseTrackingCards } from "./tracking-state";
 
 const lifecycleNames = {
@@ -77,24 +79,11 @@ export function ParticipantsView() {
   const { snapshot } = useWorkspace();
   const [query, setQuery] = useState("");
   const [service, setService] = useState("all");
+  const [stage, setStage] = useState("all");
   const [lifecycle, setLifecycle] = useState("active");
   const now = useNow();
   if (!snapshot) return null;
-  const normalized = query.trim().toLocaleLowerCase("he");
-  const views = snapshot.participants.filter(
-    ({ participant }) =>
-      !participant.deletedAt &&
-      (lifecycle === "all" || participant.lifecycle === lifecycle) &&
-      (service === "all" ||
-        participant.serviceType === service ||
-        (service === "unknown" && !participant.serviceType)) &&
-      (!normalized ||
-        [
-          participant.displayName,
-          participant.phone,
-          participant.servicePlace,
-        ].some((value) => value?.toLocaleLowerCase("he").includes(normalized))),
-  );
+  const views = filterParticipants(snapshot.participants, { query, service, stage, lifecycle });
   return (
     <>
       <PageHeading
@@ -106,12 +95,12 @@ export function ParticipantsView() {
         <CardHeader>
           <CardTitle>מבט על מערך הליווי</CardTitle>
           <CardDescription>
-            מוצגות {views.length} מתוך {snapshot.participants.filter(({ participant }) => !participant.deletedAt).length} חניכות
+            מוצגות {views.length} מתוך {snapshot.participants.filter(({ participant, deletedAt }) => !participant.deletedAt && !deletedAt).length} חניכות
             הזמינות לחשבון שלך.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <FieldGroup className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
             <Field>
               <FieldLabel htmlFor="participant-search">חיפוש חניכה</FieldLabel>
               <Input
@@ -142,6 +131,26 @@ export function ParticipantsView() {
                     <SelectItem value="national">שירות לאומי</SelectItem>
                     <SelectItem value="military">שירות צבאי</SelectItem>
                     <SelectItem value="unknown">טרם נבחר</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="stage-filter">שלב השירות</FieldLabel>
+              <Select
+                items={{ all: "כל שלבי השירות", ...stageLabels }}
+                value={stage}
+                onValueChange={(value) => setStage(value ?? "all")}
+              >
+                <SelectTrigger id="stage-filter" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="all">כל שלבי השירות</SelectItem>
+                    {Object.entries(stageLabels).map(([key, label]) => (
+                      <SelectItem key={key} value={key}>{label}</SelectItem>
+                    ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -196,6 +205,7 @@ export function ParticipantsView() {
                   </CardTitle>
                   <CardDescription className="pt-2">
                     <span className="flex flex-wrap gap-2">
+                      {view.participant.serviceStage && <Badge variant="outline">{serviceStageNames[view.participant.serviceStage]}</Badge>}
                       <FollowupBadge followup={followup} />
                       <ManualColorBadge color={view.manualColor} />
                       {view.participant.localPending && <Badge variant="outline">עדכון ממתין לאישור המערכת</Badge>}
@@ -272,6 +282,7 @@ export function ParticipantsView() {
                     onClick={() => {
                       setQuery("");
                       setService("all");
+                      setStage("all");
                       setLifecycle("all");
                     }}
                   >
@@ -357,6 +368,7 @@ export function ParticipantDetailView({
           view.participant.serviceType
             ? serviceNames[view.participant.serviceType]
             : "סוג השירות טרם הוזן",
+          view.participant.serviceStage && serviceStageNames[view.participant.serviceStage],
           view.participant.servicePlace,
         ]
           .filter(Boolean)
@@ -579,6 +591,8 @@ export function ParticipantDetailView({
                       ? serviceNames[view.participant.serviceType]
                       : "טרם נבחר"}
                   </dd>
+                  <dt className="text-muted-foreground">שלב השירות</dt>
+                  <dd>{stageLabels[view.participant.serviceStage ?? "unknown"]}</dd>
                   <dt className="text-muted-foreground">מקום השירות</dt>
                   <dd className="break-words">
                     {view.participant.servicePlace || "טרם הוזן"}

@@ -42,6 +42,7 @@ export const roleNames: Record<StaffRole, string> = {
   coordinator: "רכז/ת",
   ceo: "מנכ״ל",
 };
+export { serviceStageNames } from "./participant-form-state";
 export const serviceNames = {
   national: "שירות לאומי",
   military: "שירות צבאי",

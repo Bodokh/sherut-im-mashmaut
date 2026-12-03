@@ -55,7 +55,8 @@ function loadProxy(publishableKey, extraEnv = {}) {
     "@/lib/pathname-locale": pathnameConfig,
     "@/lib/staff-host": staffHost,
   }, publishableKey, extraEnv);
-  return { ...loaded, calls, handler, options, middlewareResponse };
+  const optionsFor = (request) => typeof options === "function" ? options(request) : options;
+  return { ...loaded, calls, handler, options: optionsFor(new NextRequest("https://example.test/")), optionsFor, middlewareResponse };
 }
 
 test("Clerk proxy includes public scripts and dispatches only its exact prefix", () => {
@@ -323,4 +324,58 @@ test("Clerk sign-in URLs are root-relative only when the staff host is configure
   assert.deepEqual(element.props.allowedRedirectOrigins, parties);
   assert.equal(element.props.isSatellite, undefined);
   assert.equal(element.props.proxyUrl, undefined);
+});
+
+test("newsletter API stays JSON and private review URLs survive the staff login redirect", async () => {
+  const loaded = loadProxy(productionKey, { NEXT_PUBLIC_STAFF_HOST: staffHostName });
+  for (const path of ["/api/staff/newsletter/drafts", "/api/staff/newsletter/access"]) {
+    assert.ok(doesProxyMatch({ config: loaded.config, nextConfig: {}, url: path }));
+    const request = new NextRequest("https://" + staffHostName + path);
+    const response = await loaded.handler(() => assert.fail("API must check its own credentials"), request);
+    assert.equal(response.headers.get("x-middleware-rewrite"), null);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+  }
+  const path = "/newsletter/9cccfd71-6e88-4560-be9b-f8c115855d76?revision=3";
+  const response = await loaded.handler(async () => ({isAuthenticated:false}), new NextRequest("https://" + staffHostName + path));
+  const login = new URL(response.headers.get("location"));
+  assert.equal(login.pathname, "/login");
+  assert.equal(login.searchParams.get("returnTo"), path);
+});
+
+test("staff and legacy MCP routes handle bearer authentication outside browser middleware", () => {
+  const loaded = loadProxy(productionKey, staffEnv);
+  for (const path of ["/api/staff/mcp", "/api/staff/newsletter/mcp"]) {
+    assert.equal(doesProxyMatch({ config: loaded.config, nextConfig: {}, url: path }), true);
+    const metadata = "/.well-known/oauth-protected-resource" + path;
+    assert.equal(doesProxyMatch({ config: loaded.config, nextConfig: {}, url: metadata }), false);
+    for (const url of [`https://${staffHostName}${path}`, `https://${staffHostName}${path}/`, `https://example.test${path}`]) {
+      for (const headers of [{}, { authorization: "Bearer fixture" }]) {
+        const response = loaded.proxy(new NextRequest(url, { method: "POST", headers }), {});
+        assert.equal(response.headers.get("x-middleware-next"), "1", url);
+        assert.equal(response.headers.get("x-middleware-rewrite"), null, url);
+        assert.equal(response.headers.get("location"), null, url);
+      }
+    }
+  }
+  assert.equal(loaded.calls.length, 0);
+  for (const path of ["/newsletter", "/api/staff/newsletter/drafts", "/api/mentoring", "/api/newsletter/subscribe"]) {
+    assert.equal(loaded.optionsFor(new NextRequest("https://" + staffHostName + path)).audience, undefined);
+  }
+  for (const url of ["/api/internal/newsletter", "/images/newsletter.png"]) {
+    assert.equal(doesProxyMatch({ config: loaded.config, nextConfig: {}, url }), false);
+  }
+  assert.equal(doesProxyMatch({ config: loaded.config, nextConfig: {}, url: "/api/newsletter/subscribe" }), true);
+});
+
+test("public SMS recipient links never enter Clerk or the locale pathname header", () => {
+  const loaded = loadProxy(productionKey, staffEnv);
+  const path = "/sms/unsubscribe/" + "x".repeat(32);
+  assert.equal(doesProxyMatch({ config: loaded.config, nextConfig: {}, url: path }), true);
+  const response = loaded.proxy(new NextRequest("https://www.imashmaut.co.il" + path), {});
+  assert.equal(response.headers.get("x-middleware-next"), "1");
+  assert.ok(!JSON.stringify([...response.headers]).includes(path));
+  const staff = loaded.proxy(new NextRequest("https://" + staffHostName + path), {});
+  assert.equal(staff.status, 404);
+  assert.equal(staff.headers.get("location"), null);
+  assert.equal(loaded.calls.length, 0);
 });

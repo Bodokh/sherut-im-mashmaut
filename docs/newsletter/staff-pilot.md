@@ -1,0 +1,154 @@
+# Newsletter Studio in Sherut
+
+The staff application supplies Clerk identity, organization permissions, brand assets, PostgreSQL transactions and HTTP routes. The independent `@local/newsletter-studio` package supplies the editor, renderer, draft storage, audience, campaigns, reports and MCP tools.
+
+`npm ci` installs the versioned archive in `vendor` from the lockfile. For package development, place the newsletter-studio repository next to this checkout, run `npm ci` in it, then run `npm run newsletter:sync` in Sherut. An alternate source directory can be passed after `--`. Keep the resulting archive, manifest and lockfile together. Use the host migration runner for migrations 017 through 024, which include the package tables and preserve previous drafts. Version 0.3.0 adds a partial index for matching early receipts to in-flight sends in migration 024 (package migration 008). Apply the host copy once through the host ledger.
+
+## Contacts and SMS in 0.7.0
+
+Active CEOs open Contacts and lists or SMS in the Staff sidebar. A newsletter manager grant alone does not provide access to contact phone numbers or SMS. Staff-only SMS and mentoring reminders retain their existing permissions, workers and audience. Mentee service stage is optional and independent of service type. It never subscribes anyone to a list.
+
+Run migrations 025 (mentoring stage), 026 (shared directory) and 027 (SMS) before deploying this version. The directory links existing subscribers by organization and subscriber ID. Check contact counts against nonarchived subscribers and review the migration lock window on a database copy before release. A contact imported from the phone, vCard, CSV or XLSX starts without new consent. Record the basis for SMS permission separately. SMS opt-outs follow the normalized number across lists and imports.
+
+See [Micropay configuration and delivery receipts](micropay.md) before enabling live delivery. The scheduled time is when processing can start. Each one-minute cron invocation processes up to eight live destinations, leaving headroom for ten-second provider timeouts. Budget about an hour for a 500-person campaign with a single recurring worker. Verify the provider's actual tariff and capacity before a larger campaign. Review unknown outcomes against the provider before any new approval. Never recreate a campaign after a lost response without checking its history first.
+
+For rollback, stop new approvals, cancel outstanding SMS work and allow active requests to settle before switching delivery off. Preserve the contact and SMS tables, permission records, pending outcomes and opt-out endpoint for already sent messages. Do not roll back to a version without a working unsubscribe handler for previously issued links.
+
+Release 0.6.0 adds the Staff overview, section styles and campaign comparisons. Install the matching editor, renderer and MCP server together. Refresh cached MCP definitions. Earlier editors cannot read drafts with a `style` field, so pause editing before a rollback and retain those revisions. No new migrations or scopes are required.
+
+The overview includes local campaigns in its completion count. Comparisons cover up to seven earlier completed Resend campaigns. Delivery uses accepted recipients as its denominator. Opens and clicks use delivered recipients. Historic sends without evidence of tracking show unavailable rates. The chart combines recipient counts when comparing against multiple sends.
+
+Release 0.5.0 adds **Custom HTML** under **Add a section**. Clients can fetch the example from `get_newsletter_template` and submit `{"type":"html","html":"<p>Welcome</p>"}` alongside standard blocks. Refresh cached MCP tool definitions. Existing scopes and migrations are unchanged. Install the matching renderer and editor before enabling writes. If reverting to an older package, pause edits and preserve drafts containing HTML until a compatible renderer is restored.
+
+Release 0.4.1 moves the MCP server into the staff host and adds paged lists. Install the package and staff routes together. This release reuses migration 024. Increment the package version before distributing a changed archive. Webpack identifies cached dependencies by name and version. Restart the dev server after installing an updated package.
+
+## Release order
+
+1. **Prepare the build.** Run the [local checks](#local-checks) against the locked archive. Record the staff revision, package version and archive digest, previous working deployment and database recovery point. Rehearse the migration and rollback on an isolated database first.
+2. **Verify the target.** The runtime uses `MENTORING_DATABASE_URL`. The migration runner requires `MENTORING_DATABASE_URL_UNPOOLED` on the same branch and database, using the direct host. Compare `SELECT version FROM mentoring.schema_migrations ORDER BY version` with `db/mentoring/*.sql` on an existing installation. Review every pending file. The migration command has no dry-run option.
+3. **Migrate during the approved release window.** Run `npm run db:mentoring:migrate` once against the chosen target before starting the new application. The runner locks the migration process, checks applied file hashes and commits pending migrations together. Stop on any mismatch or failure and investigate. Verify the ledger includes `027_newsletter_sms.sql`. Never edit an applied file or run the package migrations separately in Sherut.
+4. **Start with delivery disabled.** Use `NEWSLETTER_DELIVERY=disabled` and `NEWSLETTER_SMS_DELIVERY=disabled` while validating staff access, OAuth, the permanent webhook and the scheduler. Keep the worker and public subscription routes reachable. New signup requests return 503 in this mode. Existing preference and unsubscribe links should still work. Use matching production `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and issuer. Leave `STAFF_MCP_LOCAL_ORIGIN` unset. A Clerk dashboard account and a verified staff identity have separate permissions. Grant the intended user access in this environment.
+5. **Check before enabling Resend.** Run [provider checks](#verify-before-enabling-delivery) against the proposed Resend environment in a separate process. The validator expects `NEWSLETTER_DELIVERY=resend` and will reject the disabled configuration. Review existing scheduled and sending campaigns first. Enabling Resend allows the next tick to pick up **all due Resend campaigns**. Pause unrelated work before the seed test. Rebuild with the final settings and confirm the footer, operator inbox and signed receipts before approving a broader send.
+
+After a definitive provider rejection, a resumed recipient may remain queued until 24 hours after the last attempt if the opt-out link has 30 days or less left. The worker then refreshes the link outside the provider’s idempotency window. Leave the recipient queued. A send with an uncertain outcome requires reconciliation before any manual resend.
+
+## Installation in a test environment
+
+1. Use the existing staff environment with a separate test database. Confirm the target of both mentoring database URLs before running the existing `npm run db:mentoring:migrate` command. It applies **all outstanding migrations**. Migration 017 adds independent manager grants and append-only revisions. Keep those tables when rolling back application code so existing drafts are preserved.
+2. Sign into the staff workspace as an active CEO with an existing Clerk binding. Open סטודיו לדיוור. The mounted path is `/staff/newsletter` locally or `/newsletter` on the configured staff host. Under הרשאות דיוור, enter the verified primary email of an existing Clerk user. This does not send invitations or create mentoring memberships. A newsletter-only manager can open the direct studio link.
+3. For remote MCP, configure the staff hostname in `NEXT_PUBLIC_STAFF_HOST` at build and runtime. Set `STAFF_MCP_CLERK_ISSUER` to the HTTPS issuer origin of the same Clerk instance, without a path. If the variable is absent, the host falls back to `NEWSLETTER_CLERK_ISSUER`. Browser editing works independently.
+4. In Clerk, register the exact resource identifier `https://<staff-host>/api/staff/mcp` and enable audience claims. Configure authorization code with PKCE and the exact callback for the client. Assign the required custom scope `newsletter:drafts`. Offer `newsletter:segments` and `newsletter:reports` only to clients that need aggregate reads. Register `newsletter:sms:drafts` and `newsletter:contact-lists` separately on the canonical Staff resource for CEO clients that need these optional permissions. Require the client to request the resource and grant consent. See the [Clerk MCP guide](https://clerk.com/docs/guides/ai/mcp/build-mcp-server).
+5. Open **MCP connections** at `/newsletter/connections` on the staff host or `/staff/newsletter/connections` locally. Connect the client's Streamable HTTP transport to `https://<staff-host>/api/staff/mcp`. Discovery metadata is at `/.well-known/oauth-protected-resource/api/staff/mcp`. The endpoint supports stateless POST requests. Browser calls must use the same origin. Check that the client supports the custom scopes and OAuth registration.
+
+### Staff MCP authorization
+
+The **Imashmaut Staff** server owns discovery, authentication and transport. For every request, Clerk's `authenticateRequest` accepts an OAuth access token with the exact resource audience. A staff session cookie alone cannot authorize the MCP endpoint. The host checks the draft scope and current staff grant, creates a request-specific server and calls `registerNewsletterTools(server, options)` with the authorized actor and optional capabilities.
+
+Existing connections at `/api/staff/newsletter/mcp` retain their separate resource identifier and discovery metadata at `/.well-known/oauth-protected-resource/api/staff/newsletter/mcp`. During migration, register the new audience and reconnect clients to the canonical endpoint. Check that a token for one endpoint is rejected by the other. A missing bearer token should produce HTTP 401 with a resource metadata challenge. A missing draft scope or revoked newsletter grant should produce HTTP 403.
+
+For a local Clerk development instance, use `STAFF_MCP_LOCAL_ORIGIN=http://localhost:43176` with a server listening on that port. Set `NODE_ENV=development`, a `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` beginning with `pk_test_` and the matching HTTPS Clerk issuer. Leave `VERCEL` and `NEXT_PUBLIC_STAFF_HOST` unset. A configured staff hostname takes precedence over the local origin. Register `http://localhost:43176/api/staff/mcp` as the local resource for a client that supports loopback access. Test remote clients against a reachable HTTPS resource.
+
+After updating the client registration, refresh tool discovery and reauthorize for new scopes. Check the following tool sets using a real manager account on the target environment.
+
+| Grant | Additional tools |
+| --- | --- |
+| `newsletter:drafts` | `get_newsletter_template`, `list_newsletter_templates`, `list_newsletter_images`, `list_newsletter_drafts`, `get_newsletter_draft`, `create_newsletter_draft`, `update_newsletter_draft`, `duplicate_newsletter_draft` |
+| `newsletter:segments` | `search_newsletter_segments`, `count_newsletter_recipients` |
+| `newsletter:reports` | `list_newsletter_campaigns`, `get_newsletter_campaign_report` |
+| `newsletter:sms:drafts` (CEO only) | `create_sms_draft` |
+| `newsletter:contact-lists` (CEO only) | `list_contact_lists`, `create_contact_list` |
+
+The two CEO grants require the base draft scope and a current CEO membership. The compatibility endpoint remains email-only. Check each permission separately with a CEO and a newsletter manager. Only the CEO should see the corresponding tools. Neither permission exposes individual contacts, changes membership or consent, or authorizes sending.
+
+Use `create_sms_draft` with a name, language, message and fresh UUID as `idempotencyKey`. Retry an identical operation with the same key. The review URL opens the saved template in Staff. The user must choose recipients and review the personalized messages and cost before approval. List results show names and aggregate counts. Creating an existing list by name returns its ID without changing its members.
+
+Copy a previous issue by ID and revision, read the copy and update it using its current revision. Recipient counts reflect current eligibility. Approval freezes the audience and the worker checks each address again before delivery. Only the staff UI offers approval and sending.
+
+## Acceptance walkthrough
+
+Ask the client to retrieve the template, draft a Hebrew issue with two approved gallery photos and a closing invitation, and return the private link. Use `get_newsletter_template`, `create_newsletter_draft`, `get_newsletter_draft` and `update_newsletter_draft`. Each mutation needs a fresh key, reused only for the same retry. Updates include the current expectedRevision and the entire content.
+
+Open revision 1 while signed out. Confirm that email or Google login returns to the same revision. Save an edit in the studio, verify that revision 1 is unchanged, then try a stale edit and save a separate copy. Confirm a revoked manager loses access to both tools and preview pages. Verify that a newsletter-only manager cannot open private mentoring data.
+
+The editor accepts gallery photos and hosted HTTPS images. Staff can enable external image loading in the private preview. Review desktop, mobile and text versions. Use the current revision to prepare a campaign, select the audience, inspect exclusions, and approve immediate delivery or a time in Israel. Approved drafts open for copying. Each real recipient gets individual preference and unsubscribe links.
+
+### Check paging and search
+
+In the draft library, search by subject and change language, sort and page. The campaign picker requests `draft.page` with approved drafts excluded. Confirm that the reviewed revision stays selected while paging. In campaign history, try subject, status, language and delivery mode filters. Use `campaign.page` with `selectedId` to keep a report accessible across pages. Both operations start at page 1 and default to 10 results.
+
+In the subscriber directory, search by email, name, source and tag. Filter by language and status, including archived contacts, all blocked contacts and individual suppression reasons. Sort by date, email or name and test the 10, 25, 50 and 100 row options. The staff UI shows page 1 for `overview` page 0. Check that a narrower filter or removal of the final row leaves the user on a valid page. The filtered total changes independently of the overall eligible audience.
+
+### Reading the reports
+
+Switch between Hebrew and English and check the selected campaign, including its date and provider. Delivery rate is delivered messages divided by provider acceptances. Unique openers and unique clickers each use delivered messages as the denominator. A recipient can appear in both. When delivery receipts are missing or late, the report omits rates with zero denominators or numerators larger than the denominator. Disabled tracking can show unavailable instead of zero. Automated scanners and mail privacy settings may affect the readings.
+
+Check delivery problems, complaints and opt-outs separately. Delayed messages can also be pending, and complaints can follow delivery. The links table excludes privacy and subscription controls. The audience overview uses all non-archived contacts, and each segment bar shows its share of eligible contacts. Use the preview count for overlapping segments.
+
+## Local delivery and worker
+
+Use synthetic addresses and a disposable database. Start the development server with `NEWSLETTER_DELIVERY=local`, `NEWSLETTER_PUBLIC_ORIGIN=http://localhost:3000` and a local `CRON_SECRET`. Use the same origin in the browser. The local provider writes JSON files under the OS temporary directory in `sherut-newsletter-outbox`. Each file contains the message and any private recipient links. The public footer includes signup when delivery is enabled. Rebuild prerendered pages after changing delivery settings.
+
+Approval and resumption initiate a worker pass. For scheduled campaigns and retries, invoke `GET /api/internal/newsletter` every minute with the configured bearer secret. Local Next development requires a separate invocation. Each worker pass reconciles pending events and handles up to 100 jobs within a 90-second dispatch budget. The deployment schedule lives in vercel.json.
+
+Use the footer to subscribe, then open the local confirmation URL and confirm explicitly. Test preferences, opt-out and one-click unsubscribe. CSV imports require consent evidence for active recipients. Manually added contacts wait for a confirmed signup. Archived, suppressed and opted-out contacts are excluded at delivery.
+
+## Provider settings
+
+Delivery defaults to disabled. Resend mode uses the existing project `RESEND_API_KEY`. Set `NEWSLETTER_RESEND_API_KEY` to override it for newsletter mail. Enable delivery with `NEWSLETTER_DELIVERY=resend`, `NEWSLETTER_FROM`, `NEWSLETTER_REPLY_TO`, `NEWSLETTER_RESEND_WEBHOOK_SECRET` and `CRON_SECRET`. On Vercel only production can use Resend. Set `NEWSLETTER_CONFIRMATION_FROM` to override the newsletter sender. The selected key must allow both sender addresses. Delivery uses per-recipient requests and idempotency keys. Configure signed events at `/api/newsletter/webhook` with `NEWSLETTER_RESEND_WEBHOOK_SECRET`. Match `NEWSLETTER_TRACK_OPENS` and `NEWSLETTER_TRACK_CLICKS` to the provider's tracking settings. These flags control reporting availability. Provider settings govern actual collection.
+
+The worker suppresses complaints and permanent bounces and holds ambiguous bounces for review. Default pause thresholds are two complaints at 0.3% or three permanent bounces at 4%. On self-hosted infrastructure, only enable `NEWSLETTER_TRUST_PROXY=true` when the trusted ingress overwrites X-Real-IP. Otherwise signup attempts share a rate limit.
+
+### Shared workspace event handling
+
+Resend forwards subscribed event types across its workspace. The host verifies the signature over the original request bytes, then matches the campaign sender saved at approval and the provider message ID or recipient tag. Confirmation feedback requires the configured confirmation sender, subscriber tag and recipient address. Unrelated events receive an acknowledgment without storing their IDs or links. For an early untagged event matching a send still being recorded, the endpoint can return HTTP 503 to request redelivery. Investigate repeated retries after the worker has settled.
+
+### Verify before enabling delivery
+
+Run the local checks below and verify the archive, lockfile and migrations are included in the release. Keep delivery disabled until the target environment is configured. A temporary tunnel test exercises the local application only. Disable temporary provider endpoints and close their tunnels after use. Keep their signing secrets out of the production environment.
+
+Run `npm run newsletter:check` with the target environment loaded. This validates delivery settings and lists missing variable names. Run `npm run newsletter:check -- --provider` for read-only checks of sender SPF and DKIM, tracking flags, the enabled webhook URL, signing secret and event subscriptions. A send-only key cannot inspect account settings. Supply a separate Resend key with read access as `NEWSLETTER_RESEND_AUDIT_KEY` for that command only, or verify the same settings in the provider dashboard. [Domain details](https://resend.com/docs/api-reference/domains/get-domain) · [Webhook details](https://resend.com/docs/api-reference/webhooks/get-webhook)
+
+Use the canonical public endpoint `https://www.imashmaut.co.il/api/newsletter/webhook`. Subscribe to `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.failed`, `email.suppressed`, `email.bounced` and `email.complained`, plus `email.opened` and `email.clicked` when tracking is enabled. Register the endpoint and verify event delivery before approving subscriber mail.
+
+Use the staff test button to verify the approved operator inbox. Test messages disable subscription controls. For live event verification use a separate campaign with a confirmed internal seed segment, inspect the exact eligible count, approve only that segment and check delivery, displayed images, links, opens and clicks in the report. Exercise the footer opt-out and ensure a new preview excludes the seed address. Inspect authentication results in the received message.
+
+For a provider feedback check, isolate [Resend's test addresses](https://resend.com/docs/dashboard/emails/send-test-emails) in their own segment. Verify the preview contains only `bounced+<label>@resend.dev` and `complained+<label>@resend.dev`, using a new label per run. Check that both signed events succeed, each contact has one audited suppression with the correct reason, both are excluded from future sends, and signup cannot clear the suppression. Keep real subscriber addresses out of this test. Confirm that the protected worker runs on schedule and the permanent endpoint receives events before opening sends to a wider audience.
+
+### Monitoring and recovery
+
+| Signal | Expected behavior and response |
+| --- | --- |
+| Worker | Check for a scheduled `GET /api/internal/newsletter` every minute. A successful pass returns 204 even when delivery is disabled. Check scheduler history for missing runs, 401 for a missing or mismatched bearer secret, and 503 for worker failure. The route requests 120 seconds of runtime. A manual authorized request can send real mail. |
+| Webhook | `POST /api/newsletter/webhook` returns 204 for processed and unrelated events. Correlate a seed report with the provider message. Check 401 for signing failures, 413 for payloads above 256 KiB and repeated 503 for configuration or reconciliation failures. |
+| Confirmation | `POST /api/newsletter/subscribe` deliberately hides membership and can return 200 even when delivery fails. Check the operator inbox and watch for `Newsletter confirmation delivery failed.` |
+| Staff MCP | Discovery should return 200 and advertise the exact resource and issuer. A 404 on discovery together with 503 on the MCP route indicates missing configuration. For 403, check the origin, draft scope and active user grant in the target database. |
+
+For an existing installation, run this read-only check before enabling or restoring deliveries. Compare successive samples with the campaign report. It includes future scheduled campaigns and paused work so the operator can review the entire queue. A persistently high due count warrants investigation even when cron returns 204.
+
+```sql
+SELECT c.id, c.status, c.scheduled_at,
+       count(*) FILTER (WHERE c.status IN ('scheduled', 'sending')
+         AND c.scheduled_at <= now()
+         AND ((r.status = 'queued' AND r.next_attempt_at <= now())
+           OR (r.status = 'sending' AND r.leased_until <= now()))) AS due,
+       count(*) FILTER (WHERE r.status = 'unknown') AS unresolved
+FROM newsletter.campaigns c
+JOIN newsletter.recipients r ON r.organization_id = c.organization_id AND r.campaign_id = c.id
+WHERE c.organization_id = '11111111-1111-4111-8111-111111111111'
+  AND c.mode = 'resend'
+GROUP BY c.id, c.status, c.scheduled_at
+HAVING c.status IN ('scheduled', 'sending', 'paused') OR bool_or(r.status = 'unknown')
+ORDER BY c.scheduled_at;
+```
+
+Monitor HTTP 503 responses on the cron and webhook routes, the log messages `Newsletter worker failed` and `Newsletter dispatch requires review`, and paused campaigns in the dashboard. Logs contain aggregate counters. If the provider rejects the sender or reports exhausted quota, correct the account issue before a staff member resumes. For uncertain delivery, compare provider receipts and late webhook events before considering another issue. Keep the original draft and campaign IDs available.
+
+Pause affected campaigns in staff. To stop outgoing delivery across the installation, set `NEWSLETTER_DELIVERY=disabled` and roll out that configuration to all workers. Keep the webhook secret, sender settings and cron in place for reconciliation, and keep preference and unsubscribe links serving. Already accepted messages may still arrive. Rebuild static pages to update footer visibility. Preserve the database and host newsletter migrations when rolling back application code. Migration 021 tracks uncertain attempts, 022 reconciles older receipts, 023 indexes directory pages and 024 indexes active receipt lookups.
+
+Roll back to a compatible build with delivery disabled. Verify the effective settings on the selected deployment, since an older build may carry its previous delivery configuration. If it lacks recipient controls or webhook processing, keep those routes on the working release and fix forward. Preserve consent, suppression and receipt history. Never reset recipient statuses to force a retry. Confirm that late events reconcile and existing opt-out links still work before re-enabling delivery. Resume paused campaigns individually after checking sender settings and the operator's current permissions.
+
+## Local checks
+
+In the package checkout, run `NEWSLETTER_PG_BIN=/path/to/postgresql/bin npm test` followed by `npm run test:package` to exercise a clean consumer install. In the host, run `npx tsc --noEmit --incremental false`, `npm run lint` and `npm run build`. Check both test summaries for failures and skipped PostgreSQL suites. Inspect the dashboard at desktop and mobile widths in both languages.
+
+Run `npm run test:mentoring` for staff regressions. Run `NEWSLETTER_PG_BIN=/path/to/postgresql/bin npm run test:newsletter` to include the temporary PostgreSQL integration suite. The suite creates a disposable cluster on a local Unix socket. Without that variable it skips the database tests. The integration test exercises signup, local delivery, concurrent cron calls, signed synthetic events, unsubscribe, suppression and scoped MCP reports on the installed package. The HTTP tests simulate Clerk. External OAuth consent, real inbox rendering and production delivery are outside these checks.

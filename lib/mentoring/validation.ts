@@ -10,6 +10,7 @@ const fields = z.strictObject({
   displayName: textSchema("שם מלא", 160).optional(),
   phone: phoneSchema.optional(),
   serviceType: z.enum(["national", "military"], { error: "יש לבחור סוג שירות: שירות לאומי או שירות צבאי." }).nullable().optional(),
+  serviceStage: z.enum(["before", "during", "after"], { error: "יש לבחור שלב שירות אחד מהרשימה." }).nullable().optional(),
   servicePlace: textSchema("מקום השירות", 240).nullable().optional(),
   serviceRole: textSchema("התפקיד בשירות", 240).nullable().optional(),
   profileNotes: textSchema("הערות לפרופיל", 20_000).nullable().optional(),

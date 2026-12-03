@@ -89,6 +89,8 @@ import {
   PageHeading,
   readableError,
 } from "./common";
+import { ServiceStageSummary } from "./service-stage-summary";
+import { serviceStageNames } from "./participant-form-state";
 import { formatDateTime } from "./format";
 import { DraftStatus, useFormDraft } from "./form-draft";
 import { focusFormIssue, operationalCommandIssue, operationalFieldName, settingsInputIssues } from "./operational-form-state";
@@ -400,6 +402,10 @@ function MonthlyOversightWorkspace({
               עודכן {formatDateTime(snapshot.serverTime)}
             </Badge>
           </div>
+          <ServiceStageSummary
+            title="שלב השירות כיום · חניכות בהיקף הנבחר ללא כרטיסים מחוקים"
+            views={report.participants.filter((entry) => !entry.deletedAt).map((entry) => entry.view)}
+          />
           {report.participants.length === 0 ? (
             <Empty>
               <EmptyHeader>
@@ -427,6 +433,11 @@ function MonthlyOversightWorkspace({
                     <span className="font-medium">
                       {entry.view.participant.displayName}
                     </span>
+                    {!entry.deletedAt && entry.view.participant.serviceStage && (
+                      <Badge variant="outline" className="ms-2">
+                        {serviceStageNames[entry.view.participant.serviceStage]}
+                      </Badge>
+                    )}
                     {entry.deletedAt && (
                       <Badge variant="secondary" className="ms-2">
                         כרטיס מחוק · היסטוריה בלבד
