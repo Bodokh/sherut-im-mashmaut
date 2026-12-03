@@ -16,7 +16,7 @@ type Props = { accountId: string; locale: StudioLocale } & ({ page: "audience" }
 export function NewsletterWorkspace(props: Props) {
   const { accountId, locale } = props;
   const request = useNewsletterRequest(accountId, locale);
-  return props.page === "audience" ? <Audience request={request} locale={locale} /> : (
+  return props.page === "audience" ? <Audience manualApproval request={request} locale={locale} /> : (
     <Campaigns locale={locale} request={request} initialDraft={props.initialDraft}
       root={staffPublicPath("/staff/newsletter")} deliveryMode={props.deliveryMode} />
   );

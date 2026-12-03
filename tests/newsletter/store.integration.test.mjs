@@ -112,7 +112,18 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
     }
     await pool.query(`INSERT INTO mentoring.memberships (id, organization_id, auth_user_id, display_name, role)
       VALUES ($1,$2,$3,'SMS test','ceo')`, [randomUUID(), ORGANIZATION_ID, actor.userId]);
-    await contacts.saveList(actor, { name: "Contacts test" });
+    const list = await contacts.saveList(actor, { name: "Contacts test" });
+    const profile = await contacts.save(actor, {
+      name: "Manual test", phone: "0501234567", email: "manual-save@example.org",
+      language: "he", listIds: [list.id], manualApproval: true,
+    });
+    assert.equal(profile.smsStatus, "subscribed");
+    assert.equal(profile.emailStatus, "subscribed");
+    const { audience } = await import("../../lib/newsletter/services.ts");
+    const subscriber = await audience.saveSubscriber(actor, {
+      name: "Email test", email: "manual-subscriber@example.org", language: "en", manualApproval: true,
+    });
+    assert.equal(subscriber.status, "subscribed");
     assert.equal((await contacts.lists(actor, { search: "Contacts test" })).total, 1);
     assert.equal((await sms.page(actor, {})).total, 0);
     await pool.query("UPDATE mentoring.memberships SET active=false WHERE organization_id=$1 AND auth_user_id=$2", [ORGANIZATION_ID, actor.userId]);

@@ -7,7 +7,7 @@ import { newsletterBrand } from "./brand";
 import { provider, from, replyTo } from "./provider";
 import { authorized } from "./store";
 
-export const audience = createAudience(authorized, withTransaction);
+export const audience = createAudience(authorized, withTransaction, { manualApproval: true });
 const tracking = {
   trackOpens: process.env.NEWSLETTER_TRACK_OPENS === "true",
   trackClicks: process.env.NEWSLETTER_TRACK_CLICKS === "true",

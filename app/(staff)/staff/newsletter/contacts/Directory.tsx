@@ -6,5 +6,5 @@ import { useNewsletterRequest } from "@/components/newsletter/useNewsletterReque
 
 export function Directory({ accountId, locale }: { accountId: string; locale: StudioLocale }) {
   const request = useNewsletterRequest(accountId, locale);
-  return <Contacts request={request} locale={locale} />;
+  return <Contacts manualApproval request={request} locale={locale} />;
 }

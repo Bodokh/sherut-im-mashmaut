@@ -22,7 +22,7 @@ function authorized<T>(actor: NewsletterActor, run: (client: PoolClient) => Prom
 }
 
 export const contacts = {
-  ...createContacts(authorized),
+  ...createContacts(authorized, { manualApproval: true }),
   history: (actor: NewsletterActor, input: unknown) => readContactHistory(authorized, actor, input),
 };
 
