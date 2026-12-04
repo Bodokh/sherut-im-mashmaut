@@ -1,0 +1,43 @@
+.panel {
+  margin-block: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #ccdce3;
+  border-radius: 1rem;
+  background: white;
+  color: #153548;
+  overflow-wrap: anywhere;
+}
+.panel h1, .panel button, .buttons {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+.panel h1 { margin: 0; font-size: 1.3rem; }
+.panel p { margin-block: .75rem; line-height: 1.55; max-width: 76ch; color: #415d6d; }
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+  margin-block: 1.25rem;
+}
+.groups article { padding: 1rem; border-radius: .8rem; background: #edf6f5; }
+.groups h2 { margin: 0; font-size: 1rem; }
+.groups strong { display: block; font-size: 2rem; color: #00695e; }
+.groups span, .groups article div { font-size: .9rem; color: #415d6d; }
+.groups article div { margin-top: .6rem; font-weight: bold; }
+.panel .note { border-inline-start: 3px solid #bf810c; padding-inline-start: .8rem; }
+.buttons { flex-wrap: wrap; }
+.panel button {
+  min-height: 44px;
+  padding: .5rem .85rem;
+  color: #174960;
+  background: white;
+  border: 1px solid #aac3cf;
+  border-radius: .65rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+.panel button + button { color: white; background: #056b62; border-color: #056b62; }
+.panel button:focus-visible { outline: 3px solid #1073b8; outline-offset: 3px; }
+.panel button:disabled { opacity: .65; cursor: wait; }
+.panel [role="alert"] { color: #a32525; }

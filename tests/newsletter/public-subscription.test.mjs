@@ -12,6 +12,7 @@ const fixture = "data:text/javascript," + encodeURIComponent(`
     calls.push(["email",pending,url]);
     if (failures.length) throw failures.shift();
   };
+  export const forms = { async register(org,input,key) { calls.push(["register",input,key]); } };
   export const audience = {
     canSendConfirmation: async () => true,
     async requestSignup(org,input,key) {
@@ -25,7 +26,7 @@ const fixture = "data:text/javascript," + encodeURIComponent(`
 `);
 const hook = registerHooks({
   resolve(id, context, next) {
-    if (["@/lib/newsletter/services","@/lib/newsletter/provider"].includes(id)) return {shortCircuit:true,url:fixture};
+    if (["@/lib/newsletter/services","@/lib/newsletter/provider","@/lib/newsletter/forms"].includes(id)) return {shortCircuit:true,url:fixture};
     return next(id,context);
   },
 });
@@ -122,4 +123,19 @@ test("one-click unsubscribe accepts the mail provider POST without a browser ses
   const request = new Request(origin + "/api/newsletter/" + path, {method:"POST",body:form});
   assert.equal((await route.POST(request,{params:Promise.resolve({action:"unsubscribe"})})).status,200);
   assert.deepEqual(calls,[["unsubscribe",token],["unsubscribe",token],["unsubscribe",token]]);
+});
+
+test("public forms keep registration and subscription consent separate", async () => {
+  calls.length=0;
+  const id = crypto.randomUUID();
+  const signup = {email:"existing@example.org",language:"he",consent:true,formId:id};
+  assert.equal((await post("subscribe",{...signup,source:"other"})).status,400);
+  assert.equal((await post("subscribe",{...signup,formId:"invalid"})).status,400);
+  assert.equal((await post("subscribe",signup)).status,200);
+  assert.equal(calls[0][1].source,"form:" + id);
+  const event = {id,name:"Sample",email:signup.email,consent:true};
+  assert.equal((await post("register",event,{origin:"https://cross-origin.example"})).status,403);
+  assert.equal((await post("register",event)).status,200);
+  assert.deepEqual(calls.map(([action])=>action),["signup","register"]);
+  assert.deepEqual(calls[1][1],event);
 });

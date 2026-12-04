@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BookUser, ChartNoAxesCombined, Files, House, LogOut, MessageSquareText, Plug, Users, UsersRound } from "lucide-react";
+import { PanelsTopLeft, BookUser, ChartNoAxesCombined, Files, House, LogOut, MessageSquareText, Plug, Users, UsersRound } from "lucide-react";
 import { localeInfo, type StudioLocale } from "@local/newsletter-studio/locale";
 import { NewsletterFrame } from "@/components/mentoring/staff-frame";
 import { resolveStaffIdentity } from "@/lib/mentoring/server/repository";
 import { staffPublicPath } from "@/lib/staff-host";
+import { canManageCommunications } from "@/lib/newsletter/managers";
 import { studioText } from "@/lib/newsletter/locale";
+import { StudioSelect } from "./StudioSelect";
 import { LocaleSwitch } from "./LocaleSwitch";
 import styles from "./Studio.module.css";
 
@@ -15,6 +17,7 @@ const tabs = [
   ["/campaigns", "campaigns", ChartNoAxesCombined],
   ["/contacts", "contacts", BookUser],
   ["/sms", "sms", MessageSquareText],
+  ["/studio/projects", "tools", PanelsTopLeft],
   ["/connections", "connections", Plug],
 ] as const;
 
@@ -26,17 +29,20 @@ export async function NewsletterNavigation({ current, locale, userId, children }
 }) {
   // Use only the already-bound identity. A newsletter grant does not establish
   // a mentoring membership. Each page has already checked its own permissions.
-  const member = await resolveStaffIdentity(userId);
+  const [member, canManage] = await Promise.all([resolveStaffIdentity(userId), canManageCommunications(userId)]);
   const ceo = member?.role === "ceo";
   const he = locale === "he";
   const copy = {
     ...studioText[locale],
     contacts: he ? "אנשי קשר ורשימות" : "Contacts and lists",
     sms: "SMS",
+    tools: he ? "כלי הסטודיו" : "Studio tools",
     connections: he ? "חיבורי MCP" : "MCP connections",
     ...(ceo && { audience: he ? "מנויים ופלחים" : "Subscribers", campaigns: he ? "קמפיינים במייל" : "Email campaigns" }),
   };
   const { languageTag, dir } = localeInfo(locale);
+  const visibleTabs = tabs.filter(([path]) => canManage ||
+    (path !== "/contacts" && path !== "/sms" && path !== "/studio/projects"));
   const content = (
     <div lang={languageTag} dir={dir} className="mx-auto w-full max-w-6xl px-4 py-5 text-[#102d40]">
       {!member && (
@@ -46,9 +52,13 @@ export async function NewsletterNavigation({ current, locale, userId, children }
         </nav>
       )}
       <nav aria-label={copy.studio} className={styles.navigation}>
+        <StudioSelect label={copy.studio} current={staffPublicPath("/staff/newsletter" + current)}
+          links={[
+            ...visibleTabs.map(([path, label]) => ({ href: staffPublicPath("/staff/newsletter" + path), label: copy[label] })),
+            ...(current === "/managers" && ceo ? [{ href: staffPublicPath("/staff/newsletter/managers"), label: copy.permissions }] : []),
+          ]} />
         <div className={styles.tabs}>
-          {tabs.map(([path, label, Icon]) => {
-            if (!ceo && (path === "/contacts" || path === "/sms")) return null;
+          {visibleTabs.map(([path, label, Icon]) => {
             return (
               <Link key={path} href={staffPublicPath("/staff/newsletter" + path)} prefetch={false}
                 aria-current={current === path ? "page" : undefined}
@@ -73,7 +83,7 @@ export async function NewsletterNavigation({ current, locale, userId, children }
     </div>
   );
   return (
-    <NewsletterFrame userId={userId} member={member && { displayName: member.displayName, role: member.role }} toolbar={toolbar}>
+    <NewsletterFrame communicationsAllowed={canManage} userId={userId} member={member && { displayName: member.displayName, role: member.role }} toolbar={toolbar}>
       {content}
     </NewsletterFrame>
   );

@@ -6,6 +6,9 @@ import { accountBindingFailure, failureStatus, privateHeaders, readCommandBody }
 import { newsletterFailure } from "@/lib/newsletter/api-errors";
 import { audience, campaigns, events, runNewsletterQueue } from "@/lib/newsletter/services";
 import { contacts, sms, runSmsQueue } from "@/lib/newsletter/sms-services";
+import { flows, insights, library, limits, projects, proposals } from "@/lib/newsletter/studio-services";
+import { forms } from "@/lib/newsletter/forms";
+import { mentoringAudiences } from "@/lib/newsletter/mentoring-audiences";
 import { newsletterSession } from "@/lib/newsletter/session";
 import { listDraftPage, NewsletterAccessError, type NewsletterActor } from "@/lib/newsletter/store";
 
@@ -16,6 +19,32 @@ const csv = z.strictObject({rows:z.array(z.record(z.string(),z.unknown())).min(1
 
 async function perform(actor: NewsletterActor, {operation,input}: z.infer<typeof envelope>) {
   switch (operation) {
+    case "library.page": return library.page(actor, input);
+    case "library.get": return library.get(actor, input);
+    case "library.save": return library.save(actor, input);
+    case "library.remove": return library.remove(actor, input);
+    case "limits.read": return limits.read(actor, input);
+    case "limits.save": return limits.save(actor, input);
+    case "insights.read": return insights.read(actor, input);
+    case "projects.page": return projects.page(actor, input);
+    case "projects.calendar": return projects.calendar(actor, input);
+    case "projects.preview": return projects.preview(actor, input);
+    case "projects.approve": return projects.approve(actor, input);
+    case "proposals.get": return proposals.get(actor, input);
+    case "flows.page": return flows.page(actor, input);
+    case "flows.save": return flows.save(actor, input);
+    case "flows.toggle": return flows.toggle(actor, input);
+    case "flows.archive": return flows.archive(actor, input);
+    case "flows.done": return flows.done(actor, input);
+    case "flows.draft": return flows.draft(actor, input);
+    case "forms.page": return forms.page(actor, input);
+    case "forms.create": return forms.create(actor, input);
+    case "forms.publish": return forms.publish(actor, input);
+    case "forms.entries": return forms.entries(actor, input);
+    case "forms.verify": return forms.verify(actor, input);
+    case "forms.donation": return forms.donation(actor, input);
+    case "mentoring.preview": return mentoringAudiences.preview(actor, input);
+    case "mentoring.approve": return mentoringAudiences.approve(actor, input);
     case "contacts.page": return contacts.page(actor, input);
     case "contacts.lists": return contacts.lists(actor, input);
     case "contacts.save": return contacts.save(actor, input);
@@ -74,6 +103,12 @@ export async function POST(request:Request) {
     if (!body.ok) return failure(failureStatus(body), body.error.code === "forbidden" ? "externalRequest" : "invalidRequest");
     const command = envelope.parse(body.value);
     const data = await perform(session.actor,command);
+    if (command.operation === "projects.approve") {
+      after(async () => {
+        const results = await Promise.allSettled([runNewsletterQueue(), runSmsQueue()]);
+        if (results.some(result => result.status === "rejected")) throw new Error("Campaign worker failed");
+      });
+    }
     if (command.operation === "sms.approve") after(runSmsQueue);
     if (command.operation === "campaign.approve" || (command.operation === "campaign.control" && command.input.action === "resume")) {
       after(runNewsletterQueue);

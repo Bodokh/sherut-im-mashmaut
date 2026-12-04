@@ -13,6 +13,13 @@ const fixture = "data:text/javascript," + encodeURIComponent(`
   export class NewsletterAccessError extends Error {}
   export const after = callback => state.deferred.push(callback);
   export const runSmsQueue = async () => { state.smsRuns++; if (state.smsFailure) throw state.smsFailure; };
+  export const ORGANIZATION_ID = "fixture-org";
+  export const flows = {
+    run: async (org) => { state.flowRuns.push(org); if (state.flowFailure) throw state.flowFailure; },
+    draft: record("flows.draft"),
+  };
+  export const projects = { preview: record("projects.preview"), approve: record("projects.approve") };
+  export const library = {}, limits = {}, forms = {}, insights = {}, mentoringAudiences = {}, proposals = {};
   export const contacts = { lists: record("contacts.lists"), importRows: record("contacts.importRows") };
   export const sms = { preview: record("sms.preview"), approve: record("sms.approve") };
   export const runNewsletterQueue = async () => {
@@ -34,6 +41,8 @@ const fixture = "data:text/javascript," + encodeURIComponent(`
   export const events = { report: record("report") };
 `);
 const stubs = new Set([
+  "@/lib/mentoring/server/db", "@/lib/newsletter/studio-services",
+  "@/lib/newsletter/forms", "@/lib/newsletter/mentoring-audiences",
   "next/server", "@/lib/mentoring/server/auth", "@/lib/newsletter/services",
   "@/lib/newsletter/session", "@/lib/newsletter/store", "@/lib/newsletter/sms-services",
 ]);
@@ -51,6 +60,7 @@ const origin = "https://staff.example.test";
 const actor = { organizationId: crypto.randomUUID(), userId: "editor" };
 test.beforeEach(() => {
   Object.assign(state, {
+    flowRuns: [], flowFailure: null,
     session: { status: 200, actor }, identity: null, calls: [], deferred: [], runs: 0, smsRuns: 0, smsFailure: null, failure: null,
   });
 });
@@ -191,6 +201,12 @@ test("cron requires a configured bearer secret and reports queue failures withou
   assert.equal(smsFailure.status, 503);
   assert.equal(await smsFailure.text(), "");
   assert.equal(state.runs, 3);
+  assert.deepEqual(state.flowRuns, Array(3).fill("fixture-org"));
+  state.smsFailure = null;
+  state.flowFailure = new Error("private queue detail");
+  const flowFailure = await call("Bearer " + secret);
+  assert.equal(flowFailure.status, 503);
+  assert.equal(await flowFailure.text(), "");
 });
 
 test("only SMS approval schedules SMS delivery and internal methods are never exposed", async () => {
@@ -208,4 +224,21 @@ test("only SMS approval schedules SMS delivery and internal methods are never ex
   await state.deferred[0]();
   assert.equal(state.smsRuns, 1);
   assert.equal(state.runs, 0);
+});
+
+test("workflow drafts and estimates never send, approvals defer only the reviewed channels", async () => {
+  for (const operation of ["projects.preview", "flows.draft"]) {
+    assert.equal((await post(operation)).status, 200);
+    assert.deepEqual(state.calls.at(-1), [operation, actor, {}]);
+  }
+  for (const operation of ["flows.run", "whatsapp.page", "whatsapp.preview", "whatsapp.approve", "whatsapp.consent", "projects.constructor", "proposals.save"]) {
+    assert.equal((await post(operation)).status, 400);
+  }
+  assert.equal(state.deferred.length, 0);
+  assert.equal((await post("projects.approve", { confirmed: true })).status, 200);
+  assert.equal(state.deferred.length, 1);
+  assert.deepEqual([state.runs, state.smsRuns], [0, 0]);
+  await state.deferred[0]();
+  assert.deepEqual([state.runs, state.smsRuns], [1, 1]);
+  assert.deepEqual(state.flowRuns, []);
 });

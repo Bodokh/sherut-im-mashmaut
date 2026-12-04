@@ -11,15 +11,16 @@ import { updateNewsletterManager } from "./actions";
 const access = {
   he: {
     title: "הרשאות ניהול דיוור",
-    summary: "מנהלי דיוור יכולים לערוך טיוטות, לנהל את רשימת התפוצה ולשלוח קמפיינים. הרשאות הגישה למערכת הליווי נפרדות.",
+    summary: "מנהלי דיוור יכולים לערוך ולשלוח מיילים ולנהל מנויים. מנהלי תקשורת יכולים גם לנהל אנשי קשר ולשלוח הודעות בתשלום. לשינוי תפקיד יש להזין שוב את כתובת המייל ולבחור תפקיד חדש. ההרשאות למערכת הליווי נפרדות.",
     email: "כתובת המייל הראשית והמאומתת של חשבון קיים",
-    grant: "הוספת הרשאה",
+    role: "תפקיד", choose: "בחירת תפקיד", emailOnly: "ניהול דיוור במייל", communications: "ניהול תקשורת כולל הודעות בתשלום",
+    grant: "שמירת הרשאה",
     heading: "הרשאות שניתנו",
     empty: "טרם נוספו מנהלי דיוור. למנכ״ל יש גישה קבועה.",
     directoryFailed: "חלק מפרטי החשבונות אינם זמינים כרגע. אפשר לחפש לפי מזהה חשבון.",
     messages: {
-      granted: "הרשאת הניהול נוספה.",
-      existing: "לחשבון הזה כבר יש הרשאת ניהול.",
+      granted: "הרשאת הניהול נשמרה.",
+      existing: "לחשבון הזה כבר יש את התפקיד הזה.",
       ceo: "לחשבון הזה כבר יש גישה מתוקף תפקיד המנכ״ל.",
       inactive: "חשבון הצוות הזה אינו פעיל.",
       revoked: "הרשאת ניהול הדיוור הוסרה.",
@@ -30,15 +31,16 @@ const access = {
   },
   en: {
     title: "Newsletter permissions",
-    summary: "Newsletter managers can edit drafts, manage subscribers and send campaigns. Mentoring access is managed separately.",
+    summary: "Email managers can edit drafts, manage subscribers and send email. Communications managers can also manage contacts and send paid messages. Enter an existing manager’s email again to change their role. Mentoring access is separate.",
     email: "Verified primary email of an existing account",
-    grant: "Grant access",
+    role: "Role", choose: "Choose a role", emailOnly: "Email manager", communications: "Communications manager · includes paid messages",
+    grant: "Save access",
     heading: "Newsletter managers",
     empty: "No newsletter managers yet. The CEO always has access.",
     directoryFailed: "Some account details are unavailable. You can still search by account ID.",
     messages: {
-      granted: "Newsletter access granted.",
-      existing: "This account already has newsletter access.",
+      granted: "Manager access saved.",
+      existing: "This account already has that role.",
       ceo: "The CEO already has newsletter access.",
       inactive: "This staff account is inactive.",
       revoked: "Newsletter access revoked.",
@@ -77,11 +79,11 @@ export default async function ManagersPage({
 
   // Revocation must remain available even for deleted Clerk accounts.
   const profiles = await directory(grants).catch(() => null);
-  const rows = grants.map<ManagerRow>(({ id, grantedAt, active }) => {
+  const rows = grants.map<ManagerRow>(({ id, grantedAt, active, communications }) => {
     const profile = profiles?.get(id);
     const status = active === false || profile?.inactive ? "inactive"
       : !profile ? "unknown" : active ? "staff" : "newsletter";
-    return { id, grantedAt, label: profile?.label || id, status };
+    return { id, grantedAt, communications, label: profile?.label || id, status };
   });
   const { result } = await searchParams;
   const locale = await getNewsletterLocale();
@@ -101,6 +103,14 @@ export default async function ManagersPage({
           {copy.email}
           <input required type="email" dir="ltr" name="email" maxLength={320} autoComplete="off"
             className="mt-2 block min-h-11 w-full rounded-lg border border-ink-300 px-3" />
+        </label>
+        <label className="min-w-0 max-w-full">
+          {copy.role}
+          <select required name="role" defaultValue="" className="mt-2 block min-h-11 w-full rounded-lg border border-ink-300 px-3">
+            <option value="" disabled>{copy.choose}</option>
+            <option value="email">{copy.emailOnly}</option>
+            <option value="communications">{copy.communications}</option>
+          </select>
         </label>
         <button name="operation" value="grant" className="min-h-11 rounded-lg bg-ink-900 px-5 text-white">
           {copy.grant}

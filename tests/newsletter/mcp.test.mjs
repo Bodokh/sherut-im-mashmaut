@@ -34,6 +34,7 @@ const store = `
       return [{ id, draftId: id, revision: 3, subject: "Stories", total: 8, recipients: ["private@example.org"] }];
     },
   };
+  export const emailOnlyAudience = audience, emailOnlyCampaigns = campaigns;
   export const events = {
     async report(actor, campaignId) {
       check(actor);
@@ -171,4 +172,20 @@ test("MCP rejects external actors, delivery options and unsafe content, and hide
     assert.equal(result.isError, true);
     assert.doesNotMatch(JSON.stringify(result), /reviewUrl|private database error|localhost/);
   }
+});
+
+test("combined MCP tools require the intersection of their OAuth scopes", async t => {
+  const base = ["newsletter:drafts", "newsletter:sms:drafts", "newsletter:contact-lists"];
+  const segments = "newsletter:segments", reports = "newsletter:reports";
+  const projects = ["estimate_campaign_project", "propose_campaign_project"];
+  const insights = ["get_campaign_insights"];
+  async function check(scopes, expected) {
+    const client = await connect(t, actor, scopes);
+    const names = (await client.listTools()).tools.map(tool => tool.name);
+    assert.deepEqual(names.filter(name => [...projects, ...insights].includes(name)).sort(), expected.slice().sort());
+  }
+  for (const omitted of base) await check([...base.filter(scope => scope !== omitted), segments, reports], []);
+  await check([...base, segments], projects);
+  await check([...base, reports], insights);
+  await check([...base, segments, reports], [...projects, ...insights]);
 });

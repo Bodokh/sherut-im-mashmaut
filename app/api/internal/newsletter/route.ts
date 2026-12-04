@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { privateHeaders } from "@/lib/mentoring/server/http";
+import { ORGANIZATION_ID } from "@/lib/mentoring/server/db";
+import { flows } from "@/lib/newsletter/studio-services";
 import { runSmsQueue } from "@/lib/newsletter/sms-services";
 import { runNewsletterQueue } from "@/lib/newsletter/services";
 
@@ -12,7 +14,7 @@ export async function GET(request: Request) {
     return new Response(null, { status: 401, headers: privateHeaders });
   }
   try {
-    const results = await Promise.allSettled([runNewsletterQueue(), runSmsQueue()]);
+    const results = await Promise.allSettled([runNewsletterQueue(), runSmsQueue(), flows.run(ORGANIZATION_ID)]);
     if (results.some(result => result.status === "rejected")) return new Response(null, { status: 503, headers: privateHeaders });
     return new Response(null, { status: 204, headers: privateHeaders });
   } catch {

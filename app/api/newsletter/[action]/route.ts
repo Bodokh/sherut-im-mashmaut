@@ -2,6 +2,8 @@ import { ipAddress } from "@vercel/functions";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { newsletterLinks } from "@local/newsletter-studio/email";
+import { StudioError } from "@local/newsletter-studio/locales/errors";
+import { forms } from "@/lib/newsletter/forms";
 import { DeliveryError } from "@local/newsletter-studio/provider";
 import { languages, topicValues } from "@local/newsletter-studio/rules";
 import { privateHeaders, failureStatus, readCommandBody } from "@/lib/mentoring/server/http";
@@ -14,7 +16,7 @@ export const maxDuration = 30;
 
 const signup = z.strictObject({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-  language: languages, consent: z.literal(true),
+  language: languages, consent: z.literal(true), formId: z.uuid().optional(),
 });
 const tokenInput = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
 const prefs = tokenInput.extend({ language: languages, topics: z.array(topicValues).max(3) });
@@ -64,14 +66,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
     }
     const body = await readCommandBody(request, 4096);
     if (!body.ok) return result(failureStatus(body));
-    if (action === "subscribe") {
-      const { email, language } = signup.parse(body.value);
-      if (provider.mode === "disabled") return result(503);
+    if (action === "subscribe" || action === "register") {
       // X-Real-IP is trustworthy only on Vercel or behind an explicitly configured proxy.
       const trustedProxy = process.env.VERCEL || process.env.NEWSLETTER_TRUST_PROXY === "true";
       const rateKey = trustedProxy ? ipAddress(request) ?? "unknown" : "local";
+      if (action === "register") {
+        await forms.register(ORGANIZATION_ID, body.value, rateKey);
+        return result(200);
+      }
+      const { email, language, formId } = signup.parse(body.value);
+      if (provider.mode === "disabled") return result(503);
       const pending = await audience.requestSignup(ORGANIZATION_ID,
-        { email, language, source: "website-footer" }, rateKey);
+        { email, language, source: formId ? "form:" + formId.toLowerCase() : "website-footer" }, rateKey);
       if (pending) {
         const url = new URL(request.url);
         const local = provider.mode === "local" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
@@ -92,6 +98,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
     }
     return result(404);
   } catch (error) {
-    return result(error instanceof z.ZodError ? 400 : 503);
+    return result(error instanceof z.ZodError ? 400 : error instanceof StudioError ? error.status : 503);
   }
 }

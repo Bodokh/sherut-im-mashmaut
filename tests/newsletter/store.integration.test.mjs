@@ -64,11 +64,12 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
     await assert.rejects(pool.query("UPDATE mentoring.newsletter_revisions SET revision=3 WHERE draft_id=$1", [draftId]), {code: "55000"});
   });
 
+  await t.test("mentoring audience approval", async () => (await import("./mentoring-audiences.fixture.mjs")).verifyMentoringAudiences(pool));
   const { testGrants } = await import("./grants.fixture.mjs");
   await t.test("CEO grants and revocation", () => testGrants(pool));
 
   const {
-    createDraft, getDraft, updateDraft, listDrafts, listVersions, resolveNewsletterActor,
+    createDraft, getDraft, updateDraft, listDrafts, listVersions, resolveStudioAccess,
     DraftConflictError, DraftNotFoundError, NewsletterAccessError,
   } = await import("../../lib/newsletter/store.ts");
 
@@ -90,22 +91,22 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
   const edit = { ...content, subject: "גיליון חדש" };
   await pool.query("INSERT INTO mentoring.newsletter_managers (organization_id,auth_user_id) VALUES ($1,$2)", [manager.organizationId, manager.userId]);
   await t.test("independent manager and CEO access, ordinary staff and deactivated accounts excluded", async () => {
-    for (const actor of [ceo, manager]) assert.deepEqual(await resolveNewsletterActor(actor.organizationId, actor.userId), actor);
+    for (const actor of [ceo, manager]) assert.deepEqual(await resolveStudioAccess(actor.organizationId, actor.userId), { actor, communications: actor === ceo });
     const mentor = await staff("mentor");
     await assert.rejects(listDrafts(mentor), NewsletterAccessError);
     await pool.query("INSERT INTO mentoring.newsletter_managers (organization_id,auth_user_id) VALUES ($1,$2)", [mentor.organizationId, mentor.userId]);
     assert.deepEqual(await listDrafts(mentor), []);
     await pool.query("UPDATE mentoring.memberships SET active=false WHERE auth_user_id=$1", [mentor.userId]);
-    assert.equal(await resolveNewsletterActor(mentor.organizationId, mentor.userId), null);
+    assert.equal(await resolveStudioAccess(mentor.organizationId, mentor.userId), null);
     await assert.rejects(createDraft(mentor, content, "a"), NewsletterAccessError);
   });
 
-  await t.test("only this organization’s active CEO can access SMS and the phone directory", async () => {
+  await t.test("active CEOs can access SMS and the phone directory while email-only and cross-organization grants cannot", async () => {
     const { ORGANIZATION_ID } = await import("../../lib/mentoring/server/db.ts");
     const { sms, contacts } = await import("../../lib/newsletter/sms-services.ts");
     const actor = { organizationId: ORGANIZATION_ID, userId: "sms-" + randomUUID() };
     await pool.query("INSERT INTO mentoring.newsletter_managers (organization_id,auth_user_id) VALUES ($1,$2)", [ORGANIZATION_ID,actor.userId]);
-    assert.deepEqual(await resolveNewsletterActor(ORGANIZATION_ID, actor.userId), actor);
+    assert.deepEqual(await resolveStudioAccess(ORGANIZATION_ID, actor.userId), { actor, communications: false });
     for (const denied of [actor, ceo]) {
       await assert.rejects(contacts.lists(denied, {}), NewsletterAccessError);
       await assert.rejects(sms.page(denied, {}), NewsletterAccessError);

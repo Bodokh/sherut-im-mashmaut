@@ -15,6 +15,7 @@ export async function NewsletterEditor({ initial, accountId }: { initial?: Draft
         locale={locale}
         toolbarExtra={<LocaleSwitch locale={locale} />}
         root={staffPublicPath("/staff/newsletter")}
+        operationsApi="/api/staff/newsletter/operations"
         draftsApi="/api/staff/newsletter/drafts"
         requestHeaders={{ "X-Mentoring-Account": accountId, "X-Newsletter-Locale": locale }}
       />

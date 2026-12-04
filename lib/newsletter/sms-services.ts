@@ -5,16 +5,16 @@ import { createSms } from "@local/newsletter-studio/sms";
 import { readContactHistory } from "@local/newsletter-studio/contactHistory";
 import { ORGANIZATION_ID, withTransaction } from "../mentoring/server/db";
 import { SITE_ORIGIN } from "../site-origin";
-import { activeCeo } from "./managers";
+import { studioAccess } from "./managers";
 import { NewsletterAccessError, type NewsletterActor } from "./store";
 import { smsProvider, smsPricePerSegment, smsSender, smsCurrency } from "./sms-provider";
 
-async function isSenderActive(client: PoolClient, actor: NewsletterActor) {
-  return actor.organizationId === ORGANIZATION_ID && activeCeo(client, actor.userId);
+export async function isSenderActive(client: PoolClient, actor: NewsletterActor) {
+  return actor.organizationId === ORGANIZATION_ID && await studioAccess(client, actor) === "communications";
 }
 
 // An email grant alone never grants phone-book access or paid SMS delivery.
-function authorized<T>(actor: NewsletterActor, run: (client: PoolClient) => Promise<T>) {
+export function smsAuthorized<T>(actor: NewsletterActor, run: (client: PoolClient) => Promise<T>) {
   return withTransaction(async client => {
     if (!await isSenderActive(client, actor)) throw new NewsletterAccessError();
     return run(client);
@@ -22,11 +22,12 @@ function authorized<T>(actor: NewsletterActor, run: (client: PoolClient) => Prom
 }
 
 export const contacts = {
-  ...createContacts(authorized, { manualApproval: true }),
-  history: (actor: NewsletterActor, input: unknown) => readContactHistory(authorized, actor, input),
+  ...createContacts(smsAuthorized, { manualApproval: true }),
+  history: (actor: NewsletterActor, input: unknown) => readContactHistory(smsAuthorized, actor, input),
 };
 
 export const smsSettings = {
+  trackLinks: true,
   smsFooter: { shortLink: true, language: "he" } as const,
   sender: smsSender,
   pricePerSegment: smsPricePerSegment,
@@ -35,7 +36,7 @@ export const smsSettings = {
 };
 
 export const sms = createSms({
-  ...smsSettings, authorized, transaction: withTransaction, isSenderActive, provider: smsProvider,
+  ...smsSettings, authorized: smsAuthorized, transaction: withTransaction, isSenderActive, provider: smsProvider,
 });
 
 export async function runSmsQueue() {

@@ -21,7 +21,7 @@
     "@base-ui/react": "^1.9.0",
     "@clerk/localizations": "^4.24.1",
     "@clerk/nextjs": "^7.9.20",
-    "@local/newsletter-studio": "file:vendor/local-newsletter-studio-399aa4511bd26170.tgz",
+    "@local/newsletter-studio": "file:vendor/local-newsletter-studio-fe5b68c19511eeef.tgz",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@vercel/functions": "^3.10.3",
     "class-variance-authority": "^0.7.1",

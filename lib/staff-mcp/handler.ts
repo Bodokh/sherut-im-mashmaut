@@ -5,8 +5,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { ORGANIZATION_ID } from "../mentoring/server/db";
 import { privateHeaders, readJsonBody } from "../mentoring/server/http";
 import { attachNewsletterTools } from "../newsletter/mcp";
-import { resolveNewsletterActor } from "@/lib/newsletter/store";
-import { isNewsletterCeo } from "../newsletter/managers";
+import { resolveStudioAccess } from "@/lib/newsletter/store";
 import { contactListScope, draftScope, smsDraftScope, type staffConnection } from "./config";
 
 type Config = ReturnType<typeof staffConnection>;
@@ -36,17 +35,16 @@ export async function staffMcp(request: Request, config: Config) {
     if (!grant.scopes.includes(draftScope)) return deny(403, challenge + ', error="insufficient_scope"');
     const body = await readJsonBody(request, 512 * 1024);
     if (!body.ok) return deny(400);
-    const actor = await resolveNewsletterActor(ORGANIZATION_ID, grant.userId);
-    if (!actor) return deny(403);
+    const access = await resolveStudioAccess(ORGANIZATION_ID, grant.userId);
+    if (!access) return deny(403);
     // The compatibility endpoint remains email-only. SMS services recheck the
-    // CEO role inside each transaction, even after tool discovery succeeds.
+    // communications permission inside each transaction, even after tool discovery succeeds.
     const requested = config.metadata.scopes_supported.filter(scope => grant.scopes.includes(scope));
-    const requiresCeo = (scope: string) => scope === smsDraftScope || scope === contactListScope;
-    const scopes = requested.some(requiresCeo) && !await isNewsletterCeo(actor.userId)
-      ? requested.filter(scope => !requiresCeo(scope)) : requested;
+    const scopes = access.communications ? requested
+      : requested.filter(scope => scope !== smsDraftScope && scope !== contactListScope);
     const server = new McpServer({ name: "imashmaut-staff", version: "1.0.0" });
     try {
-      attachNewsletterTools(server, actor, config.reviewOrigin, scopes);
+      attachNewsletterTools(server, access.actor, config.reviewOrigin, scopes);
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined, enableJsonResponse: true,
       });

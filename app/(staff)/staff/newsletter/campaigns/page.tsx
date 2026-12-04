@@ -18,7 +18,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const stale = selected && revision !== String(selected.revision);
   const initialDraft = selected && !stale ? {
     id: selected.id, revision: selected.revision, subject: selected.subject,
-    language: selected.language, updatedAt: selected.updatedAt, approved: !!selected.approved,
+    language: selected.language, updatedAt: selected.updatedAt, approved: !!selected.approved, workflow: selected.workflow,
   } : undefined;
   return <NewsletterNavigation current="/campaigns" locale={locale} userId={actor.userId}>
     {stale && <p role="alert" className="mb-5 rounded-lg bg-amber-50 p-4">

@@ -111,9 +111,10 @@ function NavigationItems({
 
 type SidebarActor = Pick<StaffProfile, "displayName" | "role">;
 
-export function NewsletterFrame({ userId, member, children, toolbar }: {
+export function NewsletterFrame({ userId, member, communicationsAllowed, children, toolbar }: {
   userId: string;
   member: SidebarActor | null;
+  communicationsAllowed: boolean;
   toolbar: ReactNode;
   children: ReactNode;
 }) {
@@ -122,21 +123,22 @@ export function NewsletterFrame({ userId, member, children, toolbar }: {
     return <Link className="block p-6 underline" href={staffPublicPath("/staff")} prefetch={false}>חזרה לסביבת הצוות</Link>;
   }
   if (!member) return <main>{children}</main>;
-  return <StaffFrame actor={member} newsletterAllowed studio toolbar={toolbar}>{children}</StaffFrame>;
+  return <StaffFrame actor={member} newsletterAllowed communicationsAllowed={communicationsAllowed} studio toolbar={toolbar}>{children}</StaffFrame>;
 }
 
 // Only navigation is shared. Visiting the newsletter never loads mentoring
 // cases, prepares an offline vault or starts the mentoring sync controller.
-export function StaffFrame({ actor, newsletterAllowed, toolbar, children, incomingTransfers = 0, studio = false }: {
+export function StaffFrame({ actor, newsletterAllowed, communicationsAllowed, toolbar, children, incomingTransfers = 0, studio = false }: {
   actor: SidebarActor;
   newsletterAllowed: boolean;
+  communicationsAllowed: boolean;
   toolbar: ReactNode;
   children: ReactNode;
   studio?: boolean;
   incomingTransfers?: number;
 }) {
   const pathname = toStaffInternalPath(usePathname());
-  const tools = actor.role === "ceo" ? [...newsletterTools, ...smsTools] : newsletterTools;
+  const tools = communicationsAllowed ? [...newsletterTools, ...smsTools] : newsletterTools;
   const isManagement = actor.role !== "mentor";
   const managementEntries = actor.role === "ceo" ? [...management, ...ceoManagement] : management;
   const items = [

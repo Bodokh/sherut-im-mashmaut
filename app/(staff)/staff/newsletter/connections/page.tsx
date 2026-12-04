@@ -10,10 +10,10 @@ const messages = {
     title: "Connect your AI assistant",
     intro: "Create a newsletter in your chat, then open the private preview link to review it in the studio.",
     local: "Local development only",
-    configured: "MCP server configured",
+    configured: "MCP server address",
     unavailable: "Setup required",
     setup: "Ask your staff administrator to configure the MCP server and OAuth sign-in.",
-    connect: "Add this URL as a remote MCP server in your AI app. Choose OAuth, sign in with your staff account and review the permissions. Check the connection status in your AI app.",
+    connect: "Your administrator must register the OAuth client and its redirect URL in Clerk first. Then add this URL as a remote MCP server in your AI app. Choose OAuth, sign in with your staff account and review the permissions. Check the connection status in your AI app.",
     localHint: "Only clients running on this computer can reach this address.",
     permissions: "What your assistant can access",
     required: "Required",
@@ -21,19 +21,20 @@ const messages = {
     drafts: "Read, create and edit drafts using the newsletter template.",
     segments: "View audience segments and recipient counts.",
     reports: "Read campaign summaries, delivery and engagement totals.",
-    ceo: "Optional · CEO only",
+    ceo: "Optional · CEO or communications manager",
     sms: "Create an unsent SMS template and open it in Staff to choose recipients.",
     lists: "View list names and counts or create an empty list.",
+    combined: "With SMS drafts and contact lists enabled, add segments to estimate costs and propose a combined email and SMS campaign. Add reports for performance trends and suggestions.",
     privacy: "The assistant cannot access recipient addresses or phone numbers, change consent or send messages. Staff approve campaigns in the studio.",
   },
   he: {
     title: "חיבור לעוזר הבינה המלאכותית",
     intro: "אפשר ליצור דיוור בצ׳אט ולפתוח את הקישור הפרטי לתצוגה מקדימה בסטודיו.",
     local: "לפיתוח מקומי בלבד",
-    configured: "שרת MCP מוגדר",
+    configured: "כתובת שרת MCP",
     unavailable: "נדרשת הגדרה",
     setup: "יש לפנות למנהל המערכת להגדרת שרת MCP והתחברות באמצעות OAuth.",
-    connect: "באפליקציית הצ׳אט מוסיפים את הכתובת כשרת MCP מרוחק, בוחרים ב־OAuth, נכנסים עם חשבון הצוות ובודקים את ההרשאות. מצב החיבור מופיע באפליקציית הצ׳אט.",
+    connect: "תחילה יש לרשום ב־Clerk את לקוח ה־OAuth ואת כתובת החזרה שלו. לאחר מכן באפליקציית הצ׳אט מוסיפים את הכתובת כשרת MCP מרוחק, בוחרים ב־OAuth, נכנסים עם חשבון הצוות ובודקים את ההרשאות. מצב החיבור מופיע באפליקציית הצ׳אט.",
     localHint: "הכתובת זמינה רק לאפליקציות שפועלות במחשב הזה.",
     permissions: "הרשאות הגישה של העוזר",
     required: "חובה",
@@ -41,9 +42,10 @@ const messages = {
     drafts: "קריאה, יצירה ועריכה של טיוטות באמצעות תבנית הדיוור.",
     segments: "צפייה בפלחי קהל ובמספר הנמענים בכל פלח.",
     reports: "צפייה בסיכומי קמפיינים ובנתוני מסירה ומעורבות מצטברים.",
-    ceo: "לבחירה · למנכ״ל בלבד",
+    ceo: "לבחירה · למנכ״ל או למנהלי תקשורת",
     sms: "יצירת תבנית SMS ללא שליחה ופתיחתה במערכת הצוות לבחירת נמענים.",
     lists: "הצגת שמות רשימות ומספרי נמענים או יצירת רשימה ריקה.",
+    combined: "אחרי מתן הרשאות לטיוטות SMS ולרשימות אנשי קשר, אפשר להוסיף הרשאה לפלחי קהל כדי לקבל אומדן עלויות והצעה לקמפיין משולב בדוא״ל ובמסרונים. הרשאה לדוחות מאפשרת לקבל מגמות והמלצות.",
     privacy: "לעוזר אין גישה לכתובות הדוא״ל ולמספרי הטלפון של הנמענים. אין לו אפשרות לשנות הסכמה או לשלוח הודעות. אישור השליחה נעשה בסטודיו.",
   },
 };
@@ -92,6 +94,7 @@ export default async function ConnectionsPage() {
             </li>
           ))}
         </ul>
+        <p className="mt-4 max-w-3xl leading-7">{copy.combined}</p>
         <p className="mt-4 flex items-start gap-2 text-sm leading-6 text-[#496272]">
           <ShieldCheck className="mt-0.5 shrink-0 text-[#08796e]" size={19} aria-hidden />
           {copy.privacy}

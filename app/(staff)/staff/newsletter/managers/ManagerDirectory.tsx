@@ -7,8 +7,9 @@ import { updateNewsletterManager } from "./actions";
 
 const en = {
   search: "Search by name, email or account ID", filter: "Account", order: "Sort by", size: "Per page",
-  statuses: { all: "All accounts", staff: "Staff and newsletter", newsletter: "Newsletter only", inactive: "Inactive", unknown: "Account unavailable" },
+  statuses: { all: "All accounts", staff: "Staff and newsletter", newsletter: "Studio only", inactive: "Inactive", unknown: "Account unavailable" },
   orders: { newest: "Recently granted", oldest: "Earliest granted", name: "Name A–Z", nameDescending: "Name Z–A" },
+  communications: "Communications manager", email: "Email manager",
   reset: "Reset", granted: "Access granted", prev: "Previous", next: "Next", none: "No matching managers.",
   matches: (range: string, count: string) => `${range} of ${count}`,
   revoke: "Revoke access", revokeFor: "Revoke access for", confirm: "Confirm revocation", cancel: "Cancel",
@@ -17,8 +18,9 @@ const messages: Record<StudioLocale, typeof en> = {
   en,
   he: {
     search: "חיפוש לפי שם, מייל או מזהה חשבון", filter: "חשבון", order: "מיון לפי", size: "בעמוד",
-    statuses: { all: "כל החשבונות", staff: "צוות ודיוור", newsletter: "דיוור בלבד", inactive: "לא פעיל", unknown: "פרטי חשבון לא זמינים" },
+    statuses: { all: "כל החשבונות", staff: "צוות ודיוור", newsletter: "סטודיו בלבד", inactive: "לא פעיל", unknown: "פרטי חשבון לא זמינים" },
     orders: { newest: "הרשאה חדשה תחילה", oldest: "הרשאה ותיקה תחילה", name: "שם מא׳ עד ת׳", nameDescending: "שם מת׳ עד א׳" },
+    communications: "ניהול תקשורת", email: "ניהול דיוור במייל",
     reset: "איפוס", granted: "ההרשאה ניתנה", prev: "הקודם", next: "הבא", none: "לא נמצאו מנהלי דיוור מתאימים.",
     matches: (range, count) => `${range} מתוך ${count}`,
     revoke: "הסרת הרשאה", revokeFor: "הסרת הרשאה עבור", confirm: "אישור ההסרה", cancel: "ביטול",
@@ -78,7 +80,7 @@ export function ManagerDirectory({ rows, locale }: { rows: ManagerRow[]; locale:
         <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="grid min-w-0 gap-1">
             <bdi className="font-semibold wrap-anywhere">{row.label}</bdi>
-            <span className="text-sm text-ink-700">{t.statuses[row.status]} · {t.granted} <time dateTime={row.grantedAt}>{date.format(new Date(row.grantedAt))}</time></span>
+            <span className="text-sm text-ink-700">{row.communications ? t.communications : t.email} · {t.statuses[row.status]} · {t.granted} <time dateTime={row.grantedAt}>{date.format(new Date(row.grantedAt))}</time></span>
           </div>
           {confirm === row.id ? <form action={updateNewsletterManager} className="flex flex-wrap gap-2">
             <input type="hidden" name="userId" value={row.id} />

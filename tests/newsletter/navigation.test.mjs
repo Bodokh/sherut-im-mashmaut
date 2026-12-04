@@ -36,7 +36,7 @@ function* elements(node) {
   yield* elements(node.props.children);
 }
 
-async function render(role, activeUser = "current") {
+async function render(role, activeUser = "current", communications = role === "ceo") {
   const frame = load("mentoring/staff-frame", {
     "@clerk/nextjs": { useAuth: () => ({ userId: activeUser, isLoaded: true }) },
     "next/navigation": { usePathname: () => "/staff/newsletter/sms" },
@@ -49,7 +49,9 @@ async function render(role, activeUser = "current") {
       return role ? { displayName: "User", role, phone: "private" } : null;
     } },
     "@local/newsletter-studio/locale": { localeInfo: () => ({ languageTag: "en", dir: "ltr" }) },
+    "@/lib/newsletter/managers": { canManageCommunications: async id => id === "current" && communications },
     "@/lib/newsletter/locale": { studioText: { en: {} } },
+    "./StudioSelect": { StudioSelect: "studio-select" },
     "./LocaleSwitch": { LocaleSwitch: "switch" }, "./Studio.module.css": { default: {} },
   });
   const tree = await navigation.NewsletterNavigation({ userId: "current", current: "/sms", locale: "en", children: { type: "body", props: {} } });
@@ -66,7 +68,7 @@ test("newsletter-only users have one independent page with no mentoring or SMS c
   assert.ok(!links.includes("/staff/participants") && !links.includes("/staff/newsletter/sms"));
 });
 
-test("embedded staff pages share one main element, with contact tools restricted to CEO", async () => {
+test("embedded staff pages share one main element, with contact tools restricted to CEO by default", async () => {
   for (const role of ["mentor", "coordinator", "ceo"]) {
     const { links, nodes } = await render(role);
     assert.equal(nodes.filter(node => node.type === "SidebarInset" || node.type === "main").length, 1);
@@ -77,6 +79,16 @@ test("embedded staff pages share one main element, with contact tools restricted
       assert.equal(count, role === "ceo" ? 2 : 0);
     }
     if (role === "ceo") assert.equal(nodes.filter(node => node.props.isActive).length, 1);
+  }
+});
+
+test("communications grants add paid tools without granting CEO or mentoring access", async () => {
+  for (const role of [null, "mentor"]) {
+    const { links } = await render(role, "current", true);
+    assert.ok(links.includes("/staff/newsletter/contacts"));
+    assert.ok(links.includes("/staff/newsletter/sms"));
+    assert.ok(!links.includes("/staff/newsletter/managers"));
+    assert.equal(links.includes("/staff/participants"), role !== null);
   }
 });
 

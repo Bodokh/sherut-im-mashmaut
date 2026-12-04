@@ -2,6 +2,7 @@ export type ManagerRow = {
   id: string;
   label: string;
   grantedAt: string;
+  communications: boolean;
   status: "staff" | "newsletter" | "inactive" | "unknown";
 };
 

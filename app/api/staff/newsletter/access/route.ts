@@ -5,7 +5,10 @@ import { newsletterSession } from "@/lib/newsletter/session";
 export async function GET() {
   try {
     const access = await newsletterSession();
-    return Response.json(access.actor ? { userId: access.actor.userId, locale: await getNewsletterLocale() } : { userId: null }, { headers: privateHeaders });
+    const data = access.status === 200
+      ? { userId: access.actor.userId, communications: access.communications, locale: await getNewsletterLocale() }
+      : { userId: null };
+    return Response.json(data, { headers: privateHeaders });
   } catch {
     return Response.json({ userId: null }, { status: 503, headers: privateHeaders });
   }

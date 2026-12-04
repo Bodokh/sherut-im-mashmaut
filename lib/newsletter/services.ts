@@ -5,19 +5,24 @@ import { createEvents } from "@local/newsletter-studio/events";
 import { ORGANIZATION_ID, withTransaction } from "../mentoring/server/db";
 import { newsletterBrand } from "./brand";
 import { provider, from, replyTo } from "./provider";
+import { isSenderActive as canUseContactRules } from "./sms-services";
 import { authorized } from "./store";
 
-export const audience = createAudience(authorized, withTransaction, { manualApproval: true });
+export const audience = createAudience(authorized, withTransaction, { manualApproval: true, canUseContactRules });
+const noContactRules = async () => false;
+export const emailOnlyAudience = createAudience(authorized, withTransaction, { canUseContactRules: noContactRules });
 const tracking = {
   trackOpens: process.env.NEWSLETTER_TRACK_OPENS === "true",
   trackClicks: process.env.NEWSLETTER_TRACK_CLICKS === "true",
 };
 export const events = createEvents(authorized, withTransaction, tracking);
-export const campaigns = createCampaigns({
+const delivery = {
   tracking,
   authorized, transaction: withTransaction, brand: newsletterBrand, provider, from, replyTo,
   publicOrigin: provider.mode === "local" ? process.env.NEWSLETTER_PUBLIC_ORIGIN || "http://localhost:3000" : newsletterBrand.site,
-});
+};
+export const campaigns = createCampaigns({ ...delivery, canUseContactRules });
+export const emailOnlyCampaigns = createCampaigns({ ...delivery, canUseContactRules: noContactRules });
 
 export async function runNewsletterQueue() {
   try {

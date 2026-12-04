@@ -26,7 +26,7 @@ export function MentoringShell({ children }: { children: ReactNode }) {
     useWorkspace();
 
   const { userId } = useAuth();
-  const [newsletterAccess, setNewsletterAccess] = useState<{ userId: string; allowed: boolean; locale?: StudioLocale }>();
+  const [newsletterAccess, setNewsletterAccess] = useState<{ userId: string; allowed: boolean; communications?: boolean; locale?: StudioLocale }>();
   const account = snapshot?.actor.authUserId;
   const offline = connection === "offline";
   const deniedMentoring = error?.code === "not_staff";
@@ -40,7 +40,7 @@ export function MentoringShell({ children }: { children: ReactNode }) {
       .then(async (response) => response.ok ? await response.json() : undefined)
       .then((access) => {
         if (!controller.signal.aborted) setNewsletterAccess({
-          userId: lookupId, allowed: access?.userId === lookupId, locale: resolveStudioLocale(access?.locale, "he"),
+          userId: lookupId, allowed: access?.userId === lookupId, communications: access?.communications === true, locale: resolveStudioLocale(access?.locale, "he"),
         });
       })
       .catch(() => { if (!controller.signal.aborted) setNewsletterAccess({ userId: lookupId, allowed: false }); });
@@ -145,6 +145,7 @@ export function MentoringShell({ children }: { children: ReactNode }) {
     <StaffFrame
       actor={snapshot.actor}
       newsletterAllowed={Boolean(newsletterAllowed && account === userId)}
+      communicationsAllowed={Boolean(newsletterAllowed && account === userId && newsletterAccess?.communications)}
       incomingTransfers={pendingIncomingTransferCount(snapshot.actor, snapshot.transferRequests)}
       toolbar={status}
     >

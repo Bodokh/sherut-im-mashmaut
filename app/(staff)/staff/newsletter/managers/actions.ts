@@ -15,11 +15,12 @@ async function applyChange(userId: string, form: FormData) {
     return changeManager(userId, id, operation);
   }
   const email = z.string().trim().toLowerCase().max(320).pipe(z.email()).safeParse(form.get("email"));
-  if (operation !== "grant" || !email.success) return "invalid";
+  const role = form.get("role");
+  if (operation !== "grant" || !email.success || (role !== "email" && role !== "communications")) return "invalid";
   const clerk = await clerkClient();
   const { data, totalCount } = await clerk.users.getUserList({ emailAddress: [email.data], limit: 2 });
   const targetId = totalCount === 1 ? verifiedManagerId(data, email.data) : null;
-  return targetId ? changeManager(userId, targetId, operation) : "missing";
+  return targetId ? changeManager(userId, targetId, operation, role === "communications") : "missing";
 }
 
 export async function updateNewsletterManager(form: FormData) {

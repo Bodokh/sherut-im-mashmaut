@@ -15,11 +15,12 @@ const mock = "data:text/javascript," + encodeURIComponent(`
       return { toAuth: () => session.oauth };
     },
   });
-  export const resolveNewsletterActor = async (organizationId,userId) => ["editor","ceo"].includes(userId) && !session.revoked ? {organizationId,userId} : null;
-  export const isNewsletterCeo = async userId => userId === "ceo" && !session.revoked;
+  export const resolveStudioAccess = async (organizationId,userId) => ["editor","ceo","communications"].includes(userId) && !session.revoked
+    ? {actor: {organizationId,userId}, communications: userId !== "editor"} : null;
   const unexpected = async () => { throw new Error("tools/list must not access contact or SMS records"); };
   export const contacts = { lists: unexpected, saveList: unexpected };
   export const sms = { saveTemplate: unexpected };
+  export const isSenderActive = unexpected;
   export class NewsletterAccessError extends Error {}
   export class DraftConflictError extends Error { reason = session.approved ? "approved" : "conflict"; }
   export class DraftNotFoundError extends Error {}
@@ -32,7 +33,6 @@ const mock = "data:text/javascript," + encodeURIComponent(`
 const hook = registerHooks({
   resolve(name, ctx, next) {
     if (name === "next/navigation" || name === "@clerk/nextjs/server" || name === "@/lib/newsletter/store" ||
-        (ctx.parentURL?.includes("/lib/staff-mcp/") && name === "../newsletter/managers") ||
         (ctx.parentURL?.includes("/lib/newsletter/") && ["./store", "./sms-services"].includes(name))) {
       return {shortCircuit:true,url:mock};
     }
@@ -153,7 +153,13 @@ for (const [path, { POST }, { GET }, issuerKey] of [
     for (const [scope, extra] of restricted) {
       await expectTools("ceo", ["newsletter:drafts", scope], canonical ? [...baseline, ...extra] : baseline);
     }
-    await expectTools("ceo", allScopes, canonical ? [...emailTools, ...restricted.flatMap(([, tools]) => tools)] : emailTools);
+    for (const user of ["ceo", "communications"]) {
+      const paidTools = restricted.flatMap(([, tools]) => tools);
+      const projects = ["estimate_campaign_project", "propose_campaign_project", "get_campaign_insights"];
+      await expectTools(user, allScopes, canonical ? [...emailTools, ...paidTools, ...projects] : emailTools);
+      await expectTools(user, allScopes.filter(scope => scope !== "newsletter:segments"),
+        [...baseline, ...optionalEmail[1][1], ...(canonical ? [...paidTools, "get_campaign_insights"] : [])]);
+    }
     await expectTools("editor", allScopes, emailTools);
     session.revoked = true;
     assert.equal((await call()).status, 403);
