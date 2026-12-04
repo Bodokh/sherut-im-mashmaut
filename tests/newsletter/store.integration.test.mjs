@@ -220,4 +220,74 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
     await assert.rejects(getDraft(manager, id), NewsletterAccessError);
     await assert.rejects(createDraft(manager, content, "create"), NewsletterAccessError);
   });
+  await t.test("direct Micropay callbacks settle only known accepted tasks", async () => {
+    const { ORGANIZATION_ID } = await import("../../lib/mentoring/server/db.ts");
+    const { POST } = await import("../../app/api/newsletter/micropay/route.ts");
+    const campaign = randomUUID();
+    await pool.query(`INSERT INTO newsletter.sms_campaigns
+      (organization_id,id,approved_by,approval_key,fingerprint,request_digest,name,message,language,sender,
+       public_origin,mode,list_ids,segment_ids,segments,currency,status,scheduled_at)
+      VALUES($1,$2,'test',gen_random_uuid(),'test','test','Test','Test','en','test',
+        'https://example.test','micropay',ARRAY[gen_random_uuid()],'{}',1,'ILS','completed',now())`,[ORGANIZATION_ID,campaign]);
+    await pool.query(`INSERT INTO newsletter.sms_recipients
+      (organization_id,campaign_id,contact_id,name,phone,segments,status)
+      VALUES($1,$2,gen_random_uuid(),'Test','+972501234567',1,'sending')`, [ORGANIZATION_ID,campaign]);
+    const status = async () => (await pool.query("SELECT status FROM newsletter.sms_recipients WHERE campaign_id=$1",[campaign])).rows[0].status;
+    const ip="192.0.2.42";
+    const previous=process.env.NEWSLETTER_MICROPAY_CALLBACK_IPS;
+    Object.assign(process.env,{VERCEL:"1",VERCEL_ENV:"production",NEWSLETTER_MICROPAY_CALLBACK_IPS:ip});
+    const call = async (msgid, outcome="ok", phone="0501234567") => (await POST(new Request("https://example.test/api/newsletter/micropay", {
+      method:"POST", headers:{"content-type":"application/json","x-vercel-forwarded-for":ip},
+      body:JSON.stringify({type:"pushreg",msgid,phone,status:outcome}),
+    }))).status;
+    try {
+      assert.equal(await call("54123"),503);
+      assert.equal(await status(),"sending");
+      await pool.query("UPDATE newsletter.sms_recipients SET status='accepted',provider_id='54123' WHERE campaign_id=$1",[campaign]);
+      assert.equal(await call("99999"),200);
+      assert.equal(await call("54123","nd","0501234568"),200);
+      assert.equal(await status(),"accepted");
+      assert.equal(await call("54123"),200);
+      assert.equal(await call("54123"),200);
+      assert.equal(await call("54123","nd"),200);
+      assert.equal(await status(),"delivered");
+    } finally {
+      delete process.env.VERCEL;
+      delete process.env.VERCEL_ENV;
+      if (previous === undefined) delete process.env.NEWSLETTER_MICROPAY_CALLBACK_IPS;
+      else process.env.NEWSLETTER_MICROPAY_CALLBACK_IPS=previous;
+    }
+  });
+  await t.test("Micropay blocks suppress only existing Studio phones and audit a change once", async () => {
+    const { ORGANIZATION_ID: org } = await import("../../lib/mentoring/server/db.ts");
+    const { applyMicropayBlock } = await import("../../lib/newsletter/micropay-block.ts");
+    const phone = "+972507771234";
+    const pending = "+972507771235";
+    const unknown = "+972507771236";
+    const { rows: [subscriber] } = await pool.query(
+      `INSERT INTO newsletter.subscribers(organization_id,email,language,source,status)
+       VALUES ($1,'block-test@example.invalid','he','manual','subscribed') RETURNING id`, [org]);
+    await pool.query("UPDATE newsletter.contacts SET phone=$1 WHERE organization_id=$2 AND id=$3", [phone, org, subscriber.id]);
+    await pool.query("INSERT INTO newsletter.contacts(organization_id,phone) VALUES ($1,$2),($3,$4)",
+      [org, pending, other.organizationId, phone]);
+    await pool.query("INSERT INTO newsletter.sms_permissions(organization_id,phone,status) VALUES ($1,$2,'subscribed')", [org, phone]);
+
+    await Promise.all([phone, phone, pending, unknown].map(applyMicropayBlock));
+    const phones = [phone, pending, unknown];
+    const directory = await pool.query(
+      `SELECT organization_id,phone,sms_status,email_status FROM newsletter.contact_directory
+       WHERE phone=ANY($1::text[]) ORDER BY phone,email_status`, [phones]);
+    assert.deepEqual(directory.rows, [
+      {organization_id: other.organizationId, phone, sms_status: "unknown", email_status: "none"},
+      {organization_id: org, phone, sms_status: "unsubscribed", email_status: "subscribed"},
+      {organization_id: org, phone: pending, sms_status: "unsubscribed", email_status: "none"},
+    ]);
+    const events = await pool.query(
+      `SELECT organization_id,phone,status,actor_user_id,evidence FROM newsletter.sms_consent_events
+       WHERE phone=ANY($1::text[]) ORDER BY phone`, [phones]);
+    assert.deepEqual(events.rows, [phone, pending].map(number => ({
+      organization_id: org, phone: number, status: "unsubscribed", actor_user_id: null, evidence: "Micropay outbound SMS block",
+    })));
+    assert.equal((await pool.query("SELECT 1 FROM newsletter.sms_permissions WHERE phone=$1", [unknown])).rowCount, 0);
+  });
 });

@@ -17,7 +17,7 @@ node --conditions=react-server --import ./tests/mentoring/server/typescript-load
 
 ## Live configuration
 
-Live newsletter SMS is disabled by default. Apply the contact and SMS migrations and verify the public HTTPS unsubscribe flow and scheduler before enabling it. Reuse existing server settings in place. Keep all credentials out of browser code, URLs, logs and source control.
+Live newsletter SMS is disabled by default. Apply the contact and SMS migrations and verify the public HTTPS unsubscribe flow and scheduler before enabling it. Reuse existing server settings in place. Keep sending credentials out of browser code, URLs, logs and source control.
 
 | Setting | Required value |
 | --- | --- |
@@ -35,15 +35,34 @@ An unset or invalid tariff disables live delivery. An absent tariff in simulatio
 
 The transport supports canonical Israeli mobile numbers of the form `+9725XXXXXXXX`. Each final message is limited to 1,000 UTF-16 code units. There is one immediate request per recipient, with a ten-second timeout. The package schedules queued messages and does not upload lists to Micropay. Campaign throughput depends on worker batch size, cron frequency and provider response time.
 
-The [historical sender check](../mentoring/micropay-integration.md#confirmed-evidence) recorded a personal sender being substituted by Micropay. Confirm current sender authorization in the provider account before launch. Verify the displayed sender and opt-out flow on an approved test handset before any broad campaign. No provider setting changes are part of this local implementation.
+The [historical sender check](../mentoring/micropay-integration.md#confirmed-evidence) recorded a personal sender being substituted by Micropay. Confirm current sender authorization in the provider account before launch. Verify the displayed sender and opt-out flow on an approved test handset before any broad campaign.
 
 ## Interpreting outcomes
 
 A valid Micropay task ID confirms queue acceptance only. Explicit rejection is a failure. Network failure, timeout or a malformed or contradictory reply leaves an unknown outcome. Do not resend unknown outcomes automatically. Check the provider's outgoing report before considering manual follow-up. The [campaign status endpoint](https://site.micropay.co.il/api/campaign-status.php) cannot establish handset delivery.
 
+## Account callbacks on Vercel
+
+Use the production www host with **JSON POST** for both settings in Micropay under הגדרות חשבון → הגדרות טכניות. These settings apply to the whole account. Record any existing destinations securely before changing them. No new database migration is required on a site with migrations 028 and 029.
+
+| Callback | HTTPS path on www.imashmaut.co.il | Production configuration |
+| --- | --- | --- |
+| [Delivery](https://site.micropay.co.il/api/webhook-dlr.php) | `/api/newsletter/micropay` | `NEWSLETTER_MICROPAY_DELIVERY_SHA256` |
+| [Blocked numbers](https://site.micropay.co.il/api/webhook-blocklist.php) | `/api/newsletter/micropay/blocks` | `NEWSLETTER_MICROPAY_BLOCKS_SHA256` |
+
+Generate two independent 32-byte random values encoded as lowercase hexadecimal. Store the lowercase SHA-256 hex digest of each 64-character string, without a trailing newline, in its corresponding environment variable. Append `?key=<original random value>` to each provider URL. Never use an API token or a relay or scheduler credential here. The URL is a bearer credential, with no payload signature or replay protection. Restrict access to settings and request logs, redact query strings in log exports and rotate a key on suspected exposure. A caller with the delivery URL and a matching phone and task could submit a false final outcome.
+
+If Micropay confirms dedicated callback IPs, `NEWSLETTER_MICROPAY_CALLBACK_IPS` may also be set to a comma-separated list of exact addresses. Only use this with direct [Vercel ingress](https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for). All configured checks must pass. An IP list alone enables both routes. With neither a channel key nor an IP list the corresponding route is disabled. Preview deployments reject callbacks.
+
+1. Verify that the existing Micropay API token has חסימות permission for [block status checks](https://site.micropay.co.il/api/block-list.php). The integration sends only `act=check`. It never writes to the provider block list.
+2. Deploy and verify rejection of missing or incorrect keys before saving URLs. Micropay documents custom query parameters for block callbacks. Verify key retention separately for delivery with an authorized single-recipient Studio SMS. Compare the task, handset outcome and Studio status. If the key is dropped, disconnect that URL and use verified IPs or the authenticated relay. Never accept anonymous delivery reports.
+3. Delivery requires the exact task ID and original phone of a Studio Micropay send. Replies and unrelated messages are ignored. A report racing the task ID commit returns 503 for retry. No callback resends a message.
+4. For account-level outbound SMS blocks, the server independently checks the current number and status at Micropay. A confirmed block unsubscribes only an existing Studio phone and records one consent event per change. Email, subuser changes and unblocks are ignored. A lookup error returns 503. Monitor failures and reconcile missed changes against Micropay after any outage because retries are finite.
+5. To roll back, restore previous provider settings first. Remove the corresponding digests and any IP list and redeploy. Preserve opt-outs and previously recorded delivery outcomes.
+
 ## Optional trusted delivery receipt relay
 
-The [Micropay delivery callback](https://site.micropay.co.il/api/webhook-dlr.php) is configured at account level. Its public contract does not specify a signature or authenticated origin. No direct callback is configured on the shared account. Without verified receipts the report can show accepted messages indefinitely.
+The [Micropay delivery callback](https://site.micropay.co.il/api/webhook-dlr.php) is configured at account level. Its public contract does not specify a signature or authenticated origin. Without verified receipts the report can show accepted messages indefinitely.
 
 Only connect a relay that independently authenticates the Micropay source and filters for this integration. A relay that merely forwards anonymous Internet requests cannot establish authenticity. Confirm the provider's supported authentication method and coordinate shared-account routing before activation.
 

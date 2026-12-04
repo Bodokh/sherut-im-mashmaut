@@ -31,7 +31,7 @@ function taskReference(value: unknown): string | null {
 }
 
 /** A provider response is untrusted and must not allocate an unbounded body. */
-async function responseBody(response: Response): Promise<unknown> {
+export async function readMicropayResponse(response: Response): Promise<unknown> {
   const declaredLength = response.headers.get("content-length");
   if (declaredLength != null && Number(declaredLength) > MAX_RESPONSE_BYTES) {
     await response.body?.cancel();
@@ -95,7 +95,7 @@ export function createMicropayTransport(configuration: MicropayConfiguration, re
           await response.body?.cancel();
           return { state: "uncertain" };
         }
-        const body = await responseBody(response);
+        const body = await readMicropayResponse(response);
         if (input.signal.aborted || !object(body)) return { state: "uncertain" };
         const data = object(body.data) ? body.data : null;
         const reference = taskReference(data?.taskId);
