@@ -252,6 +252,17 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
       assert.equal(await call("54123"),200);
       assert.equal(await call("54123","nd"),200);
       assert.equal(await status(),"delivered");
+      await pool.query(`INSERT INTO newsletter.sms_recipients
+        (organization_id,campaign_id,contact_id,name,phone,segments,status,provider_id)
+        VALUES($1,$2,gen_random_uuid(),'Test','+972501234568',1,'accepted','54124')`, [ORGANIZATION_ID,campaign]);
+      assert.equal(await call("54124","nd","0501234568"),200);
+      const outcomes = async () => (await pool.query(
+        "SELECT status FROM newsletter.sms_recipients WHERE campaign_id=$1 ORDER BY provider_id", [campaign],
+      )).rows.map(row => row.status);
+      assert.deepEqual(await outcomes(), ["delivered","failed"]);
+      assert.equal(await call("54124","nd","0501234568"),200);
+      assert.equal(await call("54124","ok","0501234568"),200);
+      assert.deepEqual(await outcomes(), ["delivered","failed"]);
     } finally {
       delete process.env.VERCEL;
       delete process.env.VERCEL_ENV;

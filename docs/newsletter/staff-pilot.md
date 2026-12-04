@@ -2,7 +2,13 @@
 
 The staff application supplies Clerk identity, organization permissions, brand assets, PostgreSQL transactions and HTTP routes. The independent `@local/newsletter-studio` package supplies the editor, renderer, draft storage, audience, campaigns, reports and MCP tools.
 
-`npm ci` installs the versioned archive in `vendor` from the lockfile. For package development, place the newsletter-studio repository next to this checkout, run `npm ci` in it, then run `npm run newsletter:sync` in Sherut. An alternate source directory can be passed after `--`. Keep the resulting archive, manifest and lockfile together. Use the host migration runner for migrations 019 through 026, which include the package tables and preserve previous drafts. Version 0.3.0 adds a partial index for matching early receipts to in-flight sends in migration 026 (package migration 008). Apply the host copy once through the host ledger.
+## Installing a Studio release
+
+Run `npm run newsletter:sync -- --release 0.8.3` from Sherut, substituting the desired version. The GitHub CLI needs read access to [Studio releases](https://github.com/Bodokh/newsletter-studio/releases). The command checks the archive against the release’s `SHA256SUMS`, verifies its package name and version, then installs it under a filename containing the version and a digest prefix. Review the [local checks](#local-checks) and commit the updated `vendor` archive, `package.json` and `package-lock.json` together. CI and deployment use `npm ci` without GitHub credentials or a Studio checkout.
+
+For package development, place the newsletter-studio repository next to this checkout, run `npm ci` in it, then run `npm run newsletter:sync` in Sherut. An alternate source directory can be passed after `--`.
+
+Use the host migration runner for migrations 019 through 026, which include the package tables and preserve previous drafts. Version 0.3.0 adds a partial index for matching early receipts to in-flight sends in migration 026 (package migration 008). Apply the host copy once through the host ledger.
 
 ## Contacts and SMS in 0.7.0
 
