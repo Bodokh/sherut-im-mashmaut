@@ -1,3 +1,4 @@
+import { StudioModeToggle } from "@local/newsletter-studio/StudioAppearance";
 import { cookies } from "next/headers";
 import { Languages } from "lucide-react";
 import { localeInfo, studioLocales, type StudioLocale } from "@local/newsletter-studio/locale";
@@ -19,6 +20,7 @@ async function changeLocale(form: FormData) {
 export function LocaleSwitch({ locale }: { locale: StudioLocale }) {
   return (
     <form action={changeLocale} className={styles.languages}>
+      <StudioModeToggle locale={locale} />
       {studioLocales.filter(code => code !== locale).map(code => (
         <button key={code} name="locale" value={code} title={studioText[locale].language}
           className={styles.switch}>

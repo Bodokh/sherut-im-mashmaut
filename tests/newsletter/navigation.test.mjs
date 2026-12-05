@@ -38,11 +38,15 @@ function* elements(node) {
 
 async function render(role, activeUser = "current", communications = role === "ceo", page = {}) {
   const frame = load("mentoring/staff-frame", {
+    "@local/newsletter-studio/StudioAppearance": { StudioSurface: "studio-surface" },
+    "@/components/newsletter/ImashmautTheme.module.css": { default: { header: "studio-header" } },
     "@clerk/nextjs": { useAuth: () => ({ userId: activeUser, isLoaded: true }) },
     "next/navigation": { usePathname: () => "/staff/newsletter/sms" },
     "./common": { roleNames: {} }, "./format": { initials: name => name },
   });
   const navigation = load("newsletter/Navigation", {
+    "@local/newsletter-studio/StudioAppearance": { StudioSurface: "studio-surface" },
+    "./ImashmautTheme.module.css": { default: {} },
     "@/components/mentoring/staff-frame": frame,
     "@/lib/mentoring/server/repository": { resolveStaffIdentity: async (...args) => {
       assert.deepEqual(args, ["current"]);
@@ -61,7 +65,7 @@ async function render(role, activeUser = "current", communications = role === "c
   const disclosure = nodes.find(node => node.type === "details");
   const compact = [...elements(disclosure)];
   const links = nodes.filter(node => node.type === "link").map(node => node.props.href);
-  return { links, nodes, compact };
+  return { links, nodes, compact, frame };
 }
 
 test("newsletter-only users have one independent page with no mentoring or SMS controls", async () => {
@@ -75,6 +79,18 @@ test("embedded staff pages share one main element, with contact tools restricted
   for (const role of ["mentor", "coordinator", "ceo"]) {
     const { links, nodes } = await render(role);
     assert.equal(nodes.filter(node => node.type === "SidebarInset" || node.type === "main").length, 1);
+    const surfaces = nodes.filter(node => node.type === "studio-surface");
+    assert.equal(surfaces.length, 2);
+    const [bar, studio] = surfaces;
+    assert.equal(bar.props.className, "studio-header");
+    assert.ok([...elements(bar)].some(node => node.type === "SidebarTrigger"));
+    assert.ok(![...elements(bar)].some(node => node.type === "Sidebar"));
+    assert.equal(studio.props["data-studio-theme"], "imashmaut");
+    const contents = [...elements(studio)];
+    assert.ok(contents.some(node => node.type === "body"));
+    assert.ok(!contents.some(node => node.type === "Sidebar" || node.type === "header"));
+    assert.ok(nodes.find(node => node.type === "Sidebar").props["aria-label"]);
+    assert.equal(nodes.find(node => node.props.isActive)?.props["aria-current"], role === "ceo" ? "page" : "location");
     assert.ok(links.includes("/staff/participants"));
     assert.equal(links.includes("/staff/team"), role !== "mentor");
     for (const page of ["contacts", "sms"]) {
@@ -126,4 +142,13 @@ test("compact Hebrew tool navigation names the current tool and keeps both level
   assert.deepEqual(compact.filter(node => node.type === "nav").map(node => node.props["aria-label"]), ["כלי הסטודיו", "סטודיו"]);
   assert.equal(compact.find(node => node.props["aria-current"] === "location").props.href, "/staff/newsletter/studio/projects");
   assert.equal(compact.find(node => node.props["aria-current"] === "page").props.href, "/staff/newsletter/studio/flows");
+});
+
+test("ordinary Staff navigation does not adopt Studio appearance, even for a CEO", async () => {
+  const { frame } = await render("ceo");
+  const nodes = [...elements(frame.StaffFrame({
+    actor: { displayName: "Staff", role: "ceo" }, newsletterAllowed: true, communicationsAllowed: true,
+  }))];
+  assert.equal(nodes.filter(node => node.type === "studio-surface").length, 0);
+  assert.match(nodes.find(node => node.type === "header").props.className, /bg-card/);
 });

@@ -8,6 +8,11 @@ import { staffPublicPath } from "@/lib/staff-host";
 import { provider } from "@/lib/newsletter/provider";
 import { getNewsletterLocale, studioText } from "@/lib/newsletter/locale";
 
+export async function generateMetadata() {
+  const locale = await getNewsletterLocale();
+  return { title: studioText[locale].campaigns };
+}
+
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ draft?: string | string[]; revision?: string | string[]; report?: string | string[] }> }) {
   const actor = await requireNewsletterActor();
   const { draft, revision, report } = await searchParams;
@@ -22,7 +27,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     language: selected.language, updatedAt: selected.updatedAt, approved: !!selected.approved, workflow: selected.workflow,
   } : undefined;
   return <NewsletterNavigation current="/campaigns" locale={locale} userId={actor.userId}>
-    {stale && <p role="alert" className="mb-5 rounded-lg bg-amber-50 p-4">
+    {stale && <p role="alert" className="mb-5 rounded-lg bg-[var(--studio-warning-soft)] text-[var(--studio-warning)] p-4">
       {copy.changed}{" "}
       <a className="underline" href={staffPublicPath("/staff/newsletter/" + selected.id + "?revision=" + selected.revision)}>
         {copy.reviewLatest}

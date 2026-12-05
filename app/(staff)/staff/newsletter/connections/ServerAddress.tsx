@@ -30,7 +30,7 @@ export function ServerAddress({ url, locale }: { url: string; locale: StudioLoca
       <div className="flex flex-col gap-2 sm:flex-row">
         <input ref={input} aria-label={copy.label} dir="ltr" value={url} readOnly
           onFocus={event => event.currentTarget.select()}
-          className="min-h-12 min-w-0 flex-1 rounded-lg bg-white px-3 font-mono text-sm text-[#102d40] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a7eddb]" />
+          className="min-h-12 min-w-0 flex-1 rounded-lg border border-[var(--studio-field-border)] bg-[var(--studio-surface)] px-3 font-mono text-sm text-[var(--studio-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a7eddb]" />
         <button type="button" onClick={copyUrl}
           className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#a7eddb] px-5 font-semibold text-[#102d40] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           {status === "copied" ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}

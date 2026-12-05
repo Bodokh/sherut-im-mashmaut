@@ -1,3 +1,5 @@
+import { StudioSurface } from "@local/newsletter-studio/StudioAppearance";
+import theme from "./ImashmautTheme.module.css";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { PanelsTopLeft, BookUser, ChartNoAxesCombined, Files, House, LogOut, MessageSquareText, Plug, Users, UsersRound } from "lucide-react";
@@ -61,7 +63,7 @@ export async function NewsletterNavigation({ current, locale, userId, tools, chi
     <nav aria-label={copy.tools} className={nav.tools}>{tools.links}</nav>
   );
   const content = (
-    <div lang={languageTag} dir={dir} className="mx-auto w-full max-w-6xl px-4 py-5 text-[#102d40]">
+    <div lang={languageTag} dir={dir} className="mx-auto w-full max-w-6xl px-4 py-5">
       {!member && (
         <nav className={styles.utilities} aria-label={copy.staff}>
           <Link href={staffPublicPath("/staff")} prefetch={false}><House size={16} aria-hidden />{copy.staff}</Link>
@@ -90,7 +92,9 @@ export async function NewsletterNavigation({ current, locale, userId, tools, chi
   );
   return (
     <NewsletterFrame communicationsAllowed={canManage} userId={userId} member={member && { displayName: member.displayName, role: member.role }} toolbar={toolbar}>
-      {content}
+      <StudioSurface data-studio-theme="imashmaut" className={member ? theme.studio + " " + theme.embedded : theme.studio}>
+        {content}
+      </StudioSurface>
     </NewsletterFrame>
   );
 }

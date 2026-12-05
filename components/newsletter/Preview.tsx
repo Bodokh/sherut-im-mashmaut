@@ -46,13 +46,14 @@ export function NewsletterPreview({ html, text, remoteHosts, language, locale, c
   return (
     <div className={styles.workspace} data-details={details}>
       <div className={styles.mobileBar}>
-        {notice ? <strong>{notice}</strong> : <bdi lang={language}>{subject}</bdi>}
+        {!details && <h1 className="sr-only" lang={language}>{subject}</h1>}
+        {notice ? <strong>{notice}</strong> : <bdi lang={language} aria-hidden>{subject}</bdi>}
         <button type="button" aria-controls="review-details" aria-expanded={details}
           onClick={() => setDetails(!details)}>
           <Info size={16} aria-hidden />{details ? copy.title : copy.details}
         </button>
       </div>
-      <aside className={styles.details} id="review-details">
+      <aside aria-label={copy.details} className={styles.details} id="review-details">
         {children}
       </aside>
       <section className={styles.preview} aria-label={copy.title}>
@@ -72,7 +73,9 @@ export function NewsletterPreview({ html, text, remoteHosts, language, locale, c
                 <p>{copy.remote} <bdi dir="ltr">{remoteHosts.join(", ")}</bdi></p>
                 <button type="button" onClick={event => {
                   setLoadImages(!loadImages);
-                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  const disclosure = event.currentTarget.closest("details");
+                  disclosure?.removeAttribute("open");
+                  disclosure?.querySelector("summary")?.focus();
                 }}>
                   {loadImages ? copy.hide : copy.load}
                 </button>
@@ -81,7 +84,7 @@ export function NewsletterPreview({ html, text, remoteHosts, language, locale, c
           )}
         </div>
         {format === "text" ? (
-          <pre lang={language} dir={language === "he" ? "rtl" : "ltr"} className={styles.sheet}>{text}</pre>
+          <pre tabIndex={0} aria-label={copy.text} role="region" lang={language} dir={language === "he" ? "rtl" : "ltr"} className={styles.sheet}>{text}</pre>
         ) : (
           <iframe title={copy.title} sandbox="" referrerPolicy="no-referrer" srcDoc={source}
             style={{ maxWidth: format === "mobile" ? 375 : 660 }} className={styles.sheet} />

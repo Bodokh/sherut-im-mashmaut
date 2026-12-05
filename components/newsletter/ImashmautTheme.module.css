@@ -1,6 +1,20 @@
 /* Map Staff's palette once, at the Studio boundary. Email content has its own brand. */
-.studio {
+.studio, .header {
   --studio-font: var(--font-staff), Arial, sans-serif;
+  --studio-radius: var(--staff-radius-2xl);
+  --studio-control-radius: var(--staff-radius-lg);
+}
+
+.studio { min-block-size: 100dvh; }
+
+.embedded { min-block-size: calc(100dvh - 4rem); }
+.embedded :focus-visible { scroll-margin-block-start: 5rem; }
+:is(.studio, .header) :where(button, input, select, textarea, a, summary):focus-visible {
+  outline: 3px solid var(--studio-focus, #146e9a);
+  outline-offset: 2px;
+}
+
+:is(.studio, .header):not([data-studio-mode="dark"]) {
   --studio-ink: var(--sidebar);
   --studio-muted: var(--muted-foreground);
   --studio-border: var(--border);
@@ -16,6 +30,37 @@
   --studio-chart-1: var(--color-brand-700);
   --studio-chart-2: var(--color-green-700);
   --studio-chart-3: var(--chart-4);
-  --studio-radius: var(--staff-radius-2xl);
-  --studio-control-radius: var(--staff-radius-lg);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-block-size: 4rem;
+  padding-inline: 1rem;
+  background: var(--studio-surface);
+  color: var(--studio-ink);
+  border-block-end: 1px solid var(--studio-border);
+}
+
+.header[data-studio-mode="dark"] {
+  --muted: var(--studio-raised);
+  --foreground: var(--studio-ink);
+  --border: var(--studio-border);
+  --ring: var(--studio-focus);
+}
+
+@media (min-width: 48rem) {
+  .header { padding-inline: 1.5rem; }
+}
+
+@media (max-width: 30rem) {
+  .header { padding-inline: .75rem; }
+  .header [data-slot="separator"] { display: none; }
+  .header p { white-space: normal; line-height: 1.25; }
+}
+
+@media (max-width: 23rem) {
+  .header p { display: none; }
 }

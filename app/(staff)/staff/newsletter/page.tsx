@@ -121,11 +121,11 @@ async function DraftLibrary({ actor, locale, query }: {
           </Link>}
         </DraftFilters>
         {!result ? (
-          <p role="alert" className="rounded-xl border bg-white px-5 py-10 text-center">
+          <p role="alert" className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] px-5 py-10 text-center">
             {copy.draftsError} <a className={library.reset} href={draftPageHref(home, query, query.page)}>{copy.tryAgain}</a>
           </p>
         ) : drafts.length === 0 ? (
-          <p role="status" className="rounded-xl border bg-white px-5 py-14 text-center">{filtered ? copy.noResults : copy.noDrafts}</p>
+          <p role="status" className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface)] px-5 py-14 text-center">{filtered ? copy.noResults : copy.noDrafts}</p>
         ) : (
           <ul className={styles.library}>
             {drafts.map(draft => (
@@ -161,7 +161,7 @@ async function DraftLibrary({ actor, locale, query }: {
           {Array.from({ length: Math.min(3, pages) }, (_, index) => firstVisible + index).map(target => {
             const value = number.format(target);
             return target === page
-              ? <span key={target} aria-current="page" aria-label={copy.pageLabel(value)}>{value}</span>
+              ? <span key={target} aria-current="page"><bdi aria-hidden>{value}</bdi><bdi className="sr-only">{copy.pageLabel(value)}</bdi></span>
               : <Link key={target} href={draftPageHref(home, query, target)} prefetch={false}
                   aria-label={copy.pageLabel(value)}>{value}</Link>;
           })}

@@ -28,8 +28,8 @@ const messages: Record<StudioLocale, typeof en> = {
   },
 };
 
-const control = "min-h-11 w-full min-w-0 rounded-lg border border-ink-200 bg-white px-2 text-base font-normal";
-const button = "min-h-11 rounded-lg border border-ink-200 bg-white px-3 font-semibold disabled:opacity-45";
+const control = "min-h-11 w-full min-w-0 rounded-lg border border-[var(--studio-field-border)] bg-[var(--studio-surface)] px-2 text-base font-normal";
+const button = "min-h-11 rounded-lg border border-[var(--studio-field-border)] bg-[var(--studio-surface)] px-3 font-semibold disabled:opacity-45";
 
 export function ManagerDirectory({ rows, locale }: { rows: ManagerRow[]; locale: StudioLocale }) {
   const t = messages[locale];
@@ -51,7 +51,7 @@ export function ManagerDirectory({ rows, locale }: { rows: ManagerRow[]; locale:
     setQuery(""); setFilter("all"); setOrder("newest"); setSize(10); move();
   }
   return <>
-    <div className="grid gap-3 rounded-xl bg-ink-50 p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-[2fr_1.25fr_1.25fr_6rem_auto] lg:items-end">
+    <div className="grid gap-3 rounded-xl bg-[var(--studio-raised)] p-4 text-sm font-medium sm:grid-cols-2 lg:grid-cols-[2fr_1.25fr_1.25fr_6rem_auto] lg:items-end">
       <label className="grid min-w-0 gap-1">{t.search}
         <input type="search" maxLength={320} autoComplete="off" value={query} className={control}
           onChange={e => { setQuery(e.target.value); move(); }} />
@@ -73,23 +73,29 @@ export function ManagerDirectory({ rows, locale }: { rows: ManagerRow[]; locale:
       </label>
       <button type="button" className={button} onClick={reset}>{t.reset}</button>
     </div>
-    <p role="status" className="my-3 text-sm text-ink-700">
+    <p role="status" className="my-3 text-sm text-[var(--studio-muted)]">
       {result.count ? t.matches(number.formatRange(result.start + 1, result.start + result.rows.length), number.format(result.count)) : t.none}
     </p>
-    <ul className="divide-y divide-ink-200 rounded-xl bg-white">
+    <ul className="divide-y divide-[var(--studio-border)] rounded-xl bg-[var(--studio-surface)]">
       {result.rows.map(row => (
         <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="grid min-w-0 gap-1">
             <bdi className="font-semibold wrap-anywhere">{row.label}</bdi>
-            <span className="text-sm text-ink-700">{row.communications ? t.communications : t.email} · {t.statuses[row.status]} · {t.granted} <time dateTime={row.grantedAt}>{date.format(new Date(row.grantedAt))}</time></span>
+            <span className="text-sm text-[var(--studio-muted)]">{row.communications ? t.communications : t.email} · {t.statuses[row.status]} · {t.granted} <time dateTime={row.grantedAt}>{date.format(new Date(row.grantedAt))}</time></span>
           </div>
-          {confirm === row.id ? <form action={updateNewsletterManager} className="flex flex-wrap gap-2">
-            <input type="hidden" name="userId" value={row.id} />
-            <button name="operation" value="revoke" className="min-h-11 rounded-lg bg-red-800 px-3 text-white"
-              aria-label={t.confirm + " " + row.label}>{t.confirm}</button>
-            <button type="button" className={button} onClick={() => setConfirm(undefined)}>{t.cancel}</button>
-          </form> : <button type="button" aria-label={t.revokeFor + " " + row.label}
-            className={button + " text-red-800"} onClick={() => setConfirm(row.id)}>{t.revoke}</button>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" aria-expanded={confirm === row.id}
+              aria-label={(confirm === row.id ? t.cancel : t.revokeFor) + " " + row.label}
+              className={button + (confirm === row.id ? "" : " text-[var(--studio-danger)]")}
+              onClick={() => setConfirm(confirm === row.id ? undefined : row.id)}>
+              {confirm === row.id ? t.cancel : t.revoke}
+            </button>
+            {confirm === row.id && <form action={updateNewsletterManager}>
+              <input type="hidden" name="userId" value={row.id} />
+              <button name="operation" value="revoke" className="min-h-11 rounded-lg bg-red-800 px-3 text-white"
+                aria-label={t.confirm + " " + row.label}>{t.confirm}</button>
+            </form>}
+          </div>
         </li>
       ))}
     </ul>

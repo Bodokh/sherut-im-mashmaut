@@ -4,6 +4,8 @@ import { type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { StudioSurface } from "@local/newsletter-studio/StudioAppearance";
+import theme from "@/components/newsletter/ImashmautTheme.module.css";
 import { useAuth } from "@clerk/nextjs";
 import type { StaffProfile } from "@/lib/mentoring/contracts";
 import {
@@ -97,6 +99,7 @@ function NavigationItems({
           <SidebarMenuButton
             size="lg"
             isActive={active?.href === href}
+            aria-current={active?.href === href ? (pathname === href ? "page" : "location") : undefined}
             render={<Link href={staffPublicPath(href)} onNavigate={() => setOpenMobile(false)} prefetch={href.startsWith("/staff/newsletter") ? false : undefined} />}
           >
             <Icon />
@@ -151,12 +154,28 @@ export function StaffFrame({ actor, newsletterAllowed, communicationsAllowed, to
     (item) =>
       (item.href !== "/staff" && pathname.startsWith(`${item.href}/`)),
   );
+  const headerContent = (
+    <>
+      <div className="flex h-11 min-w-0 items-center gap-2">
+        <SidebarTrigger aria-label="פתיחת תפריט ניווט" />
+        <Separator
+          orientation="vertical"
+          aria-hidden="true"
+          className="mx-1 data-vertical:h-5 data-vertical:self-center"
+        />
+        <p className="truncate text-sm font-medium">
+          {current?.label ?? "סביבת הליווי"}
+        </p>
+      </div>
+      {toolbar}
+    </>
+  );
   return (
     <SidebarProvider dir="rtl" lang="he" style={{ "--sidebar-width": "16.5rem" } as CSSProperties}>
       <a href="#mentoring-content" className="sr-only focus:not-sr-only">
         דילוג לתוכן
       </a>
-      <Sidebar side="right" collapsible="offcanvas">
+      <Sidebar side="right" collapsible="offcanvas" aria-label="ניווט בסביבת הצוות">
         <SidebarHeader className="border-b border-sidebar-border px-5 py-7">
           <Link href={staffPublicPath("/staff")} className="flex items-center gap-3">
             <Image src="/images/logo-mark.png" alt="" width={44} height={44} />
@@ -226,20 +245,17 @@ export function StaffFrame({ actor, newsletterAllowed, communicationsAllowed, to
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b bg-card px-4 md:px-6">
-          <div className="flex h-11 min-w-0 items-center gap-2">
-            <SidebarTrigger aria-label="פתיחת תפריט ניווט" />
-            <Separator
-              orientation="vertical"
-              aria-hidden="true"
-              className="mx-1 data-vertical:h-5 data-vertical:self-center"
-            />
-            <p className="truncate text-sm font-medium">
-              {current?.label ?? "סביבת הליווי"}
-            </p>
-          </div>
-          {toolbar}
-        </header>
+        {studio ? (
+          <header className="sticky top-0 z-20">
+            <StudioSurface data-studio-theme="imashmaut" className={theme.header}>
+              {headerContent}
+            </StudioSurface>
+          </header>
+        ) : (
+          <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b bg-card px-4 md:px-6">
+            {headerContent}
+          </header>
+        )}
         <div id="mentoring-content" tabIndex={-1}
           className={studio ? "min-w-0" : "mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 px-5 py-7 md:px-9 md:py-9"}>
           {children}

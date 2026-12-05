@@ -74,7 +74,7 @@ export function MentoringAudiences({ locale, request }: {
         </div>
         <p>{t.skipped} · {review.skipped}<br />{t.fields} · {review.fieldUpdates}</p>
         {review.fieldsSkipped > 0 && <p>{t.skippedFields} · {review.fieldsSkipped}</p>}
-        {changed ? <p className={styles.note}>{t.notice}</p> : <p role="status">{t.current}</p>}
+        {changed ? <p className={styles.note} role="status">{t.notice}</p> : <p role="status">{t.current}</p>}
       </>}
       {done && <p role="status">{t.done}</p>}
       {error && <p role="alert">{error}</p>}

@@ -61,6 +61,11 @@ const messages = {
   },
 };
 
+export async function generateMetadata() {
+  const locale = await getNewsletterLocale();
+  return { title: messages[locale].title };
+}
+
 export default async function ConnectionsPage() {
   const actor = await requireNewsletterActor();
   const locale = await getNewsletterLocale();
@@ -78,7 +83,7 @@ export default async function ConnectionsPage() {
 
   return (
     <NewsletterNavigation current="/connections" locale={locale} userId={actor.userId}>
-      <section className="space-y-4 rounded-2xl bg-[var(--studio-primary)] p-5 text-white sm:p-8">
+      <section className="space-y-4 rounded-2xl bg-[var(--studio-primary)] p-5 text-[var(--studio-on-primary)] sm:p-8">
         <p className="text-sm font-semibold text-[#a7eddb]">
           {!config ? copy.unavailable : local ? copy.local : copy.configured}
         </p>
@@ -97,20 +102,20 @@ export default async function ConnectionsPage() {
       </section>
       <section className="mt-7">
         <h2 className="mb-3 text-xl font-semibold">{copy.permissions}</h2>
-        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+        <ul className="divide-y divide-[var(--studio-border)] rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface)]">
           {permissions.map(([scope, Icon, description, requirement]) => (
             <li key={scope} className="flex items-start gap-3 p-4 sm:items-center sm:gap-5 sm:px-6">
               <Icon className="mt-1 shrink-0 text-[var(--studio-accent)] sm:mt-0" size={21} aria-hidden />
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                 <code dir="ltr" className="break-all text-sm font-semibold">{scope}</code>
-                <span className="text-sm font-medium text-[#496272]">{requirement}</span>
+                <span className="text-sm font-medium text-[var(--studio-muted)]">{requirement}</span>
                 <p className="w-full">{description}</p>
               </div>
             </li>
           ))}
         </ul>
         <p className="mt-4 max-w-3xl leading-7">{copy.combined}</p>
-        <p className="mt-4 flex items-start gap-2 text-sm leading-6 text-[#496272]">
+        <p className="mt-4 flex items-start gap-2 text-sm leading-6 text-[var(--studio-muted)]">
           <ShieldCheck className="mt-0.5 shrink-0 text-[var(--studio-accent)]" size={19} aria-hidden />
           {copy.privacy}
         </p>

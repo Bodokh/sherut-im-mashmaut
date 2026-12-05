@@ -7,6 +7,11 @@ import { smsSettings } from "@/lib/newsletter/sms-services";
 import { smsProvider } from "@/lib/newsletter/sms-provider";
 import { SmsWorkspace } from "./SmsWorkspace";
 
+export async function generateMetadata() {
+  const locale = await getNewsletterLocale();
+  return { title: locale === "he" ? "קמפיינים ב־SMS" : "SMS campaigns" };
+}
+
 export default async function SmsPage({ searchParams }: {
   searchParams: Promise<{ template?: string | string[]; report?: string | string[] }>;
 }) {

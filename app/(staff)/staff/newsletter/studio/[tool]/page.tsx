@@ -22,6 +22,12 @@ function isTool(value: string): value is Tool {
   return Object.hasOwn(tools, value);
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ tool: string }> }) {
+  const { tool } = await params;
+  if (!isTool(tool)) notFound();
+  return { title: tools[tool][await getNewsletterLocale()] };
+}
+
 export default async function StudioPage({ params, searchParams }: {
   params: Promise<{ tool: string }>;
   searchParams: Promise<{ proposal?: string | string[] }>;

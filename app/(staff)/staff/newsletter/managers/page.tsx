@@ -3,7 +3,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
 import { getVerifiedIdentity } from "@/lib/mentoring/server/auth";
 import { NewsletterNavigation } from "@/components/newsletter/Navigation";
-import { getNewsletterLocale } from "@/lib/newsletter/locale";
+import { getNewsletterLocale, studioText } from "@/lib/newsletter/locale";
 import { managerGrants } from "@/lib/newsletter/managers";
 import type { ManagerRow } from "@/lib/newsletter/manager-directory";
 import { ManagerDirectory } from "./ManagerDirectory";
@@ -68,6 +68,11 @@ async function directory(grants: NonNullable<Awaited<ReturnType<typeof managerGr
   return profiles;
 }
 
+export async function generateMetadata() {
+  const locale = await getNewsletterLocale();
+  return { title: studioText[locale].permissions };
+}
+
 export default async function ManagersPage({
   searchParams,
 }: {
@@ -99,28 +104,28 @@ export default async function ManagersPage({
         <h1 className="text-3xl font-bold">{copy.title}</h1>
         <p>{copy.summary}</p>
       </div>
-      <form action={updateNewsletterManager} className="flex flex-wrap items-end gap-3 rounded-xl bg-white p-4">
+      <form action={updateNewsletterManager} className="flex flex-wrap items-end gap-3 rounded-xl bg-[var(--studio-surface)] p-4">
         <label className="min-w-0 grow">
           {copy.email}
           <input required type="email" dir="ltr" name="email" maxLength={320} autoComplete="off"
-            className="mt-2 block min-h-11 w-full rounded-lg border border-ink-300 px-3" />
+            className="mt-2 block min-h-11 w-full rounded-lg border border-[var(--studio-field-border)] bg-[var(--studio-surface)] px-3" />
         </label>
         <label className="min-w-0 max-w-full">
           {copy.role}
-          <StudioDropdown required name="role" defaultValue="" className="mt-2 block min-h-11 w-full rounded-lg border border-ink-300 px-3">
+          <StudioDropdown required name="role" defaultValue="" className="mt-2 block min-h-11 w-full rounded-lg border border-[var(--studio-field-border)] bg-[var(--studio-surface)] px-3">
             <option value="" disabled>{copy.choose}</option>
             <option value="email">{copy.emailOnly}</option>
             <option value="communications">{copy.communications}</option>
           </StudioDropdown>
         </label>
-        <button name="operation" value="grant" className="min-h-11 rounded-lg bg-ink-900 px-5 text-white">
+        <button name="operation" value="grant" className="min-h-11 rounded-lg bg-[var(--studio-accent)] px-5 text-[var(--studio-on-accent)]">
           {copy.grant}
         </button>
       </form>
-      {message && <p role="status" className="rounded-lg bg-ink-50 p-3">{message}</p>}
+      {message && <p role="status" className="rounded-lg bg-[var(--studio-accent-soft)] p-3">{message}</p>}
       <section>
         <h2 className="mb-3 text-xl font-semibold">{copy.heading}</h2>
-        {!profiles && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-amber-950">{copy.directoryFailed}</p>}
+        {!profiles && <p role="alert" className="mb-3 rounded-lg bg-[var(--studio-warning-soft)] p-3 text-[var(--studio-warning)]">{copy.directoryFailed}</p>}
         {rows.length ? <ManagerDirectory rows={rows} locale={locale} /> : <p>{copy.empty}</p>}
       </section>
     </NewsletterNavigation>

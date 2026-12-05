@@ -1,9 +1,9 @@
 .panel {
   margin-block: 1rem;
   padding: clamp(1rem, 3vw, 1.75rem);
-  border: 1px solid #ccdce3;
+  border: 1px solid var(--studio-border, #ccdce3);
   border-radius: 1rem;
-  background: white;
+  background: var(--studio-surface, white);
   color: var(--studio-ink, #153548);
   overflow-wrap: anywhere;
 }
@@ -20,7 +20,7 @@
   gap: .75rem;
   margin-block: 1.25rem;
 }
-.groups article { padding: 1rem; border-radius: .8rem; background: #edf6f5; }
+.groups article { padding: 1rem; border-radius: .8rem; background: var(--studio-accent-soft, #edf6f5); }
 .groups h2 { margin: 0; font-size: 1rem; }
 .groups strong { display: block; font-size: 2rem; color: var(--studio-accent, #00695e); }
 .groups span, .groups article div { font-size: .9rem; color: var(--studio-muted, #415d6d); }
@@ -30,14 +30,14 @@
 .panel button {
   min-height: 44px;
   padding: .5rem .85rem;
-  color: #174960;
-  background: white;
-  border: 1px solid #aac3cf;
+  color: var(--studio-ink, #174960);
+  background: var(--studio-surface, white);
+  border: 1px solid var(--studio-field-border, #aac3cf);
   border-radius: .65rem;
   cursor: pointer;
   font-weight: 650;
 }
-.panel button + button { color: white; background: var(--studio-accent, #056b62); border-color: var(--studio-accent, #056b62); }
-.panel button:focus-visible { outline: 3px solid #1073b8; outline-offset: 3px; }
+.panel button + button { color: var(--studio-on-accent, white); background: var(--studio-accent, #056b62); border-color: var(--studio-accent, #056b62); }
+.panel button:focus-visible { outline: 3px solid var(--studio-focus, #1073b8); outline-offset: 3px; }
 .panel button:disabled { opacity: .65; cursor: wait; }
-.panel [role="alert"] { color: #a32525; }
+.panel [role="alert"] { color: var(--studio-danger, #a32525); }

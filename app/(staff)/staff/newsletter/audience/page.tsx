@@ -2,7 +2,12 @@ import { NewsletterWorkspace } from "@/components/newsletter/Workspace";
 import { NewsletterNavigation } from "@/components/newsletter/Navigation";
 import { canManageCommunications } from "@/lib/newsletter/managers";
 import { requireNewsletterActor } from "@/lib/newsletter/session";
-import { getNewsletterLocale } from "@/lib/newsletter/locale";
+import { getNewsletterLocale, studioText } from "@/lib/newsletter/locale";
+
+export async function generateMetadata() {
+  const locale = await getNewsletterLocale();
+  return { title: studioText[locale].audience };
+}
 
 export default async function AudiencePage() {
   const [actor, locale] = await Promise.all([requireNewsletterActor(), getNewsletterLocale()]);
