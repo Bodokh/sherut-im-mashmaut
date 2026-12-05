@@ -91,3 +91,22 @@
   .pager { gap: .25rem; }
   .pager :is(a, span, button) { padding-inline: .3rem; min-width: 2.4rem; }
 }
+
+.thumbnail {
+  width: 5.5rem;
+  aspect-ratio: 24 / 17;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #e5f4ef;
+  color: #08665d;
+  border-radius: .6rem;
+  box-shadow: inset 0 0 0 1px #12354c0e;
+}
+.thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.thumbnail[data-tone="sand"] { background: #fff2dc; color: #924819; }
+.thumbnail[data-tone="navy"] { background: #102d40; color: white; }
+.thumbnail[data-tone="white"] { background: #edf4fa; color: #265b80; }
+@media (max-width: 48rem) {
+  .thumbnail { width: 4.125rem; aspect-ratio: 1; }
+}

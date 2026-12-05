@@ -1,7 +1,10 @@
 import { StudioDropdown } from "@local/newsletter-studio/StudioDropdown";
+import { Suspense } from "react";
+import { StudioSkeleton } from "@local/newsletter-studio/StudioSkeleton";
+import { DraftThumbnail } from "@/components/newsletter/DraftThumbnail";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileText, MailPlus, PenLine, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MailPlus, PenLine, Search, SlidersHorizontal, X } from "lucide-react";
 import { DraftFilters } from "@/components/newsletter/DraftFilters";
 import { draftPageHref, draftPageSizes, draftSorts, readDraftQuery } from "@/lib/newsletter/draft-query";
 import library from "@/components/newsletter/DraftLibrary.module.css";
@@ -19,14 +22,27 @@ export default async function NewsletterIndex({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireNewsletterActor();
-  const query = readDraftQuery(await searchParams);
-  const [result, locale, overview] = await Promise.all([
+  const [params, locale] = await Promise.all([searchParams, getNewsletterLocale()]);
+  return (
+    <NewsletterNavigation current="" locale={locale} userId={actor.userId}>
+      <Suspense fallback={<StudioSkeleton variant="drafts" label={locale === "he" ? "טוענים טיוטות…" : "Loading drafts…"} />}>
+        <DraftLibrary actor={actor} locale={locale} query={readDraftQuery(params)} />
+      </Suspense>
+    </NewsletterNavigation>
+  );
+}
+
+async function DraftLibrary({ actor, locale, query }: {
+  actor: Awaited<ReturnType<typeof requireNewsletterActor>>;
+  locale: Awaited<ReturnType<typeof getNewsletterLocale>>;
+  query: ReturnType<typeof readDraftQuery>;
+}) {
+  const [result, overview] = await Promise.all([
     listDraftPage(actor, query).catch(error => {
       if (error instanceof NewsletterAccessError) notFound();
       console.error("Could not load newsletter draft list");
       return null;
     }),
-    getNewsletterLocale(),
     readOverview(authorized, actor).catch(error => {
       if (error instanceof NewsletterAccessError) notFound();
       console.error("Could not load newsletter overview");
@@ -51,7 +67,7 @@ export default async function NewsletterIndex({ searchParams }: {
           <Icon size={18} aria-hidden />
         </Link>;
   return (
-    <NewsletterNavigation current="" locale={locale} userId={actor.userId}>
+    <>
       <header className={styles.banner}>
         <h1>{copy.studio}</h1>
         <Link href={home + "/new"} className={styles.create}>
@@ -115,7 +131,7 @@ export default async function NewsletterIndex({ searchParams }: {
             {drafts.map(draft => (
               <li key={draft.id}>
                 <Link prefetch={false} className={styles.preview} href={home + "/" + draft.id + "?revision=" + draft.revision}>
-                  <span className={styles.file}><FileText size={21} aria-hidden /></span>
+                  <DraftThumbnail thumbnail={draft.thumbnail} />
                   <span className="min-w-0">
                     <strong className="line-clamp-2 text-base leading-snug font-semibold wrap-anywhere sm:text-lg">
                       <bdi lang={draft.language}>{draft.subject}</bdi>
@@ -123,6 +139,9 @@ export default async function NewsletterIndex({ searchParams }: {
                     <span className={styles.metadata}>
                       <bdi lang={draft.language}>{localeInfo(draft.language).label}</bdi>
                       <span>{copy.revision} {number.format(draft.revision)}</span>
+                      {draft.thumbnail && <span>{locale === "he"
+                        ? draft.thumbnail.sections === 1 ? "מקטע אחד" : number.format(draft.thumbnail.sections) + " מקטעים"
+                        : draft.thumbnail.sections === 1 ? "1 section" : number.format(draft.thumbnail.sections) + " sections"}</span>}
                       {draft.approved && <span className={library.status}>{copy.approvedLabel}</span>}
                     </span>
                   </span>
@@ -150,6 +169,6 @@ export default async function NewsletterIndex({ searchParams }: {
           {pageLink(pages, copy.lastPage, ChevronsRight)}
         </nav>}
       </section>
-    </NewsletterNavigation>
+    </>
   );
 }

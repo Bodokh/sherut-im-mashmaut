@@ -128,16 +128,6 @@
   gap: .25rem 1rem;
 }
 
-.file {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 3rem;
-  background: #e2f6f0;
-  color: #08796e;
-  border-radius: .6rem;
-}
-
 .metadata, .preview time { font-size: .875rem; color: #496272; }
 .metadata { margin-block-start: .2rem; line-height: 1.25; gap: .5rem; }
 .metadata span { border-inline-start: 1px solid #bfd0d8; padding-inline-start: .5rem; }
@@ -172,8 +162,8 @@
   .masthead p { max-width: 32ch; }
   .artwork { width: 40%; max-width: 9.5rem; }
   .library li { padding: .9rem; gap: .75rem; }
-  .preview { grid-template-columns: minmax(0, 1fr); }
-  .file { display: none; }
+  .preview { grid-template-columns: auto minmax(0, 1fr); column-gap: .75rem; }
+  .preview time { grid-column: 2; }
   .edit { padding-inline: .65rem; }
 }
 
@@ -271,4 +261,13 @@
   .stat strong { font-size: 1.125rem; }
   .library .edit { inline-size: auto; min-inline-size: 44px; max-inline-size: 5.5rem; padding-inline: .5rem; }
   .library .edit svg { display: none; }
+}
+
+@media (max-width: 36rem) {
+  .library li { position: relative; padding: .875rem; }
+  .library .preview { align-items: start; row-gap: .55rem; }
+  .preview time { grid-column: 1 / -1; align-self: center; padding-inline-end: 6rem; min-height: 44px; display: flex; align-items: center; }
+  .library .edit { position: absolute; inset-inline-end: .875rem; inset-block-end: .875rem; min-height: 44px; padding-block: .2rem; font-size: .8125rem; }
+  .metadata { gap: .35rem; font-size: .8125rem; }
+  .metadata span { padding-inline-start: .35rem; }
 }
