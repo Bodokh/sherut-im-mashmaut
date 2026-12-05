@@ -3,6 +3,7 @@ import { NewsletterNavigation } from "@/components/newsletter/Navigation";
 import { getNewsletterLocale } from "@/lib/newsletter/locale";
 import { requireNewsletterActor } from "@/lib/newsletter/session";
 import { contactListScope, draftScope, reportScope, segmentScope, smsDraftScope, staffConnection } from "@/lib/staff-mcp/config";
+import { onboarding } from "@/lib/staff-mcp/onboarding";
 import { ServerAddress } from "./ServerAddress";
 
 const messages = {
@@ -13,7 +14,12 @@ const messages = {
     configured: "MCP server address",
     unavailable: "Setup required",
     setup: "Ask your staff administrator to configure the MCP server and OAuth sign-in.",
-    connect: "Your administrator must register the OAuth client and its redirect URL in Clerk first. Then add this URL as a remote MCP server in your AI app. Choose OAuth, sign in with your staff account and review the permissions. Check the connection status in your AI app.",
+    connect: "Add this URL as a remote MCP server in your AI app and choose OAuth. Leave the client ID and secret blank. Sign in with your staff account, check the app name and domain, and approve only the permissions you need.",
+    both: "Compatible apps can connect automatically using CIMD or dynamic registration.",
+    dcr: "Use an app that supports dynamic client registration (DCR).",
+    cimd: "Use an app that supports Client ID Metadata Documents (CIMD).",
+    disabled: "Automatic setup is off for this environment. Ask your administrator to enable client onboarding in Clerk once for the whole environment.",
+    unknown: "We couldn’t verify automatic setup. Refresh to check again. Existing connections may still work.",
     localHint: "Only clients running on this computer can reach this address.",
     permissions: "What your assistant can access",
     required: "Required",
@@ -34,7 +40,12 @@ const messages = {
     configured: "כתובת שרת MCP",
     unavailable: "נדרשת הגדרה",
     setup: "יש לפנות למנהל המערכת להגדרת שרת MCP והתחברות באמצעות OAuth.",
-    connect: "תחילה יש לרשום ב־Clerk את לקוח ה־OAuth ואת כתובת החזרה שלו. לאחר מכן באפליקציית הצ׳אט מוסיפים את הכתובת כשרת MCP מרוחק, בוחרים ב־OAuth, נכנסים עם חשבון הצוות ובודקים את ההרשאות. מצב החיבור מופיע באפליקציית הצ׳אט.",
+    connect: "מוסיפים את הכתובת באפליקציית הצ׳אט כשרת MCP מרוחק ובוחרים ב־OAuth. משאירים את שדות מזהה הלקוח והסוד ריקים. נכנסים עם חשבון הצוות, בודקים את שם האפליקציה ואת הדומיין שלה ומאשרים רק את ההרשאות הנחוצות.",
+    both: "אפליקציות תומכות יכולות להתחבר אוטומטית באמצעות CIMD או רישום דינמי.",
+    dcr: "יש להשתמש באפליקציה שתומכת ברישום לקוחות דינמי (DCR).",
+    cimd: "יש להשתמש באפליקציה שתומכת בזיהוי לקוחות באמצעות מסמך מטא־נתונים (CIMD).",
+    disabled: "החיבור האוטומטי כבוי בסביבה הזו. יש לבקש ממנהל המערכת להפעיל אותו פעם אחת ב־Clerk עבור כל הסביבה.",
+    unknown: "לא הצלחנו לבדוק אם החיבור האוטומטי זמין. אפשר לרענן ולנסות שוב. ייתכן שחיבורים קיימים עדיין פעילים.",
     localHint: "הכתובת זמינה רק לאפליקציות שפועלות במחשב הזה.",
     permissions: "הרשאות הגישה של העוזר",
     required: "חובה",
@@ -55,6 +66,7 @@ export default async function ConnectionsPage() {
   const locale = await getNewsletterLocale();
   const copy = messages[locale];
   const config = staffConnection();
+  const method = config ? await onboarding(config.metadata.authorization_servers[0]) : null;
   const local = config?.origin.startsWith("http://localhost:");
   const permissions = [
     [draftScope, Files, copy.drafts, copy.required],
@@ -72,10 +84,13 @@ export default async function ConnectionsPage() {
         </p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{copy.title}</h1>
         <p className="text-lg">{copy.intro}</p>
-        {config ? (
+        {config && method ? (
           <>
             <ServerAddress url={config.metadata.resource} locale={locale} />
-            <p className="max-w-3xl leading-relaxed text-slate-200">{copy.connect}</p>
+            <p className="max-w-3xl font-medium">{copy[method]}</p>
+            {method !== "disabled" && method !== "unknown" && (
+              <p className="max-w-3xl leading-relaxed text-slate-200">{copy.connect}</p>
+            )}
             {local && <p className="text-sm text-[#a7eddb]">{copy.localHint}</p>}
           </>
         ) : <p className="text-slate-200">{copy.setup}</p>}
