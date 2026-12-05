@@ -1,3 +1,4 @@
+import { StudioDropdown } from "@local/newsletter-studio/StudioDropdown";
 import { clerkClient } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
 import { getVerifiedIdentity } from "@/lib/mentoring/server/auth";
@@ -106,11 +107,11 @@ export default async function ManagersPage({
         </label>
         <label className="min-w-0 max-w-full">
           {copy.role}
-          <select required name="role" defaultValue="" className="mt-2 block min-h-11 w-full rounded-lg border border-ink-300 px-3">
+          <StudioDropdown required name="role" defaultValue="" className="mt-2 block min-h-11 w-full rounded-lg border border-ink-300 px-3">
             <option value="" disabled>{copy.choose}</option>
             <option value="email">{copy.emailOnly}</option>
             <option value="communications">{copy.communications}</option>
-          </select>
+          </StudioDropdown>
         </label>
         <button name="operation" value="grant" className="min-h-11 rounded-lg bg-ink-900 px-5 text-white">
           {copy.grant}

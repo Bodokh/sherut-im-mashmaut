@@ -1,5 +1,6 @@
 "use client";
 
+import { StudioDropdown } from "@local/newsletter-studio/StudioDropdown";
 import { useState } from "react";
 import { localeInfo, type StudioLocale } from "@local/newsletter-studio/locale";
 import { managerPage, type ManagerFilter, type ManagerOrder, type ManagerRow } from "@/lib/newsletter/manager-directory";
@@ -56,19 +57,19 @@ export function ManagerDirectory({ rows, locale }: { rows: ManagerRow[]; locale:
           onChange={e => { setQuery(e.target.value); move(); }} />
       </label>
       <label className="grid min-w-0 gap-1">{t.filter}
-        <select value={filter} className={control} onChange={e => { setFilter(e.target.value as ManagerFilter); move(); }}>
+        <StudioDropdown value={filter} className={control} onChange={e => { setFilter(e.target.value as ManagerFilter); move(); }}>
           {Object.entries(t.statuses).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+        </StudioDropdown>
       </label>
       <label className="grid min-w-0 gap-1">{t.order}
-        <select value={order} className={control} onChange={e => { setOrder(e.target.value as ManagerOrder); move(); }}>
+        <StudioDropdown value={order} className={control} onChange={e => { setOrder(e.target.value as ManagerOrder); move(); }}>
           {Object.entries(t.orders).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+        </StudioDropdown>
       </label>
       <label className="grid min-w-0 gap-1">{t.size}
-        <select value={size} className={control} onChange={e => { setSize(Number(e.target.value)); move(); }}>
+        <StudioDropdown value={size} className={control} onChange={e => { setSize(Number(e.target.value)); move(); }}>
           {[10,25,50].map(n => <option key={n} value={n}>{number.format(n)}</option>)}
-        </select>
+        </StudioDropdown>
       </label>
       <button type="button" className={button} onClick={reset}>{t.reset}</button>
     </div>

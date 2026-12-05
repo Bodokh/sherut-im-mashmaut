@@ -1,6 +1,7 @@
+import { StudioDropdown } from "@local/newsletter-studio/StudioDropdown";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileText, MailPlus, PenLine, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileText, MailPlus, PenLine, Search, SlidersHorizontal, X } from "lucide-react";
 import { DraftFilters } from "@/components/newsletter/DraftFilters";
 import { draftPageHref, draftPageSizes, draftSorts, readDraftQuery } from "@/lib/newsletter/draft-query";
 import library from "@/components/newsletter/DraftLibrary.module.css";
@@ -39,6 +40,7 @@ export default async function NewsletterIndex({ searchParams }: {
   const offset = (page - 1) * query.pageSize;
   const firstVisible = Math.max(1, Math.min(page - 1, pages - 2));
   const filtered = Boolean(query.q || query.language || query.availableOnly);
+  const customFilters = [query.language, query.availableOnly, query.sort !== "newest", query.pageSize !== 10].filter(Boolean).length;
   const copy = studioText[locale];
   const home = staffPublicPath("/staff/newsletter");
   const number = new Intl.NumberFormat(localeInfo(locale).languageTag);
@@ -51,10 +53,7 @@ export default async function NewsletterIndex({ searchParams }: {
   return (
     <NewsletterNavigation current="" locale={locale} userId={actor.userId}>
       <header className={styles.banner}>
-        <div>
-          <h1 className="text-3xl font-bold sm:text-4xl">{copy.studio}</h1>
-          <p className="mt-1 text-[#c9e2e8]">{copy.subtitle}</p>
-        </div>
+        <h1>{copy.studio}</h1>
         <Link href={home + "/new"} className={styles.create}>
           <MailPlus size={19} aria-hidden />{copy.newDraft}
         </Link>
@@ -68,30 +67,40 @@ export default async function NewsletterIndex({ searchParams }: {
           {total > 0 && <span role="status">{copy.results(number.format(offset + 1), number.format(offset + drafts.length), number.format(total))}</span>}
         </div>
         <DraftFilters action={home} query={query}>
-          <label>{copy.draftSearch}
-            <input type="search" name="q" dir="auto" maxLength={200} defaultValue={query.q} />
-          </label>
-          <label>{copy.draftLanguage}
-            <select name="language" defaultValue={query.language ?? ""}>
-              <option value="">{copy.allLanguages}</option>
-              {(["he", "en"] as const).map(code => <option key={code} value={code} lang={code}>{localeInfo(code).label}</option>)}
-            </select>
-          </label>
-          <label>{copy.draftSort}
-            <select name="sort" defaultValue={query.sort}>
-              {draftSorts.map(value => <option key={value} value={value}>{copy.draftSorts[value]}</option>)}
-            </select>
-          </label>
-          <label>{copy.pageSize}
-            <select name="pageSize" defaultValue={query.pageSize}>
-              {draftPageSizes.map(size => <option key={size} value={size}>{number.format(size)}</option>)}
-            </select>
-          </label>
-          <button type="submit"><Search size={17} aria-hidden />{copy.search}</button>
-          <label className={library.available}>
-            <input type="checkbox" name="availableOnly" value="1" defaultChecked={query.availableOnly} />{copy.availableOnly}
-          </label>
-          {filtered && <Link href={home + "#drafts-heading"} className={library.reset} prefetch={false}>
+          <div className={library.search}>
+            <input type="search" name="q" dir="auto" maxLength={200} defaultValue={query.q}
+              aria-label={copy.draftSearch} placeholder={copy.draftSearch} />
+            <button type="submit" aria-label={copy.search} title={copy.search}><Search size={18} aria-hidden /></button>
+          </div>
+          {/* The browser owns open, including a click before the GET form hydrates. */}
+          <details suppressHydrationWarning>
+            <summary>
+              <SlidersHorizontal size={16} aria-hidden />{copy.filters}
+              {customFilters > 0 && <span>{number.format(customFilters)}</span>}
+            </summary>
+            <div className={library.options}>
+              <label>{copy.draftLanguage}
+                <StudioDropdown name="language" defaultValue={query.language ?? ""}>
+                  <option value="">{copy.allLanguages}</option>
+                  {(["he", "en"] as const).map(code => <option key={code} value={code} lang={code}>{localeInfo(code).label}</option>)}
+                </StudioDropdown>
+              </label>
+              <label>{copy.draftSort}
+                <StudioDropdown name="sort" defaultValue={query.sort}>
+                  {draftSorts.map(value => <option key={value} value={value}>{copy.draftSorts[value]}</option>)}
+                </StudioDropdown>
+              </label>
+              <label>{copy.pageSize}
+                <StudioDropdown name="pageSize" defaultValue={query.pageSize}>
+                  {draftPageSizes.map(size => <option key={size} value={size}>{number.format(size)}</option>)}
+                </StudioDropdown>
+              </label>
+              <label className={library.available}>
+                <input type="checkbox" name="availableOnly" value="1" defaultChecked={query.availableOnly} />{copy.availableOnly}
+              </label>
+            </div>
+          </details>
+          {(filtered || customFilters > 0) && <Link href={home + "#drafts-heading"} className={library.reset} prefetch={false}>
             <X size={16} aria-hidden />{copy.reset}
           </Link>}
         </DraftFilters>

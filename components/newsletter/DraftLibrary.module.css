@@ -1,7 +1,7 @@
 .filters {
   display: grid;
-  grid-template-columns: minmax(13rem, 1.75fr) minmax(7.5rem, 1fr) minmax(10rem, 1.2fr) minmax(5rem,.6fr) auto;
-  gap: .7rem;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  gap: .5rem;
   align-items: end;
   margin-block-end: 1rem;
   color: #345367;
@@ -27,11 +27,50 @@
   justify-content: center;
   gap: .45rem;
 }
-.filters button { background: #08796e; border-color: transparent; color: white; font-weight: 700; padding-inline: 1rem; }
-.filters button:hover { background: #065e57; }
-.filters .available { grid-column: 1 / -2; justify-self: start; min-height: 2rem; }
-.available input { accent-color: #08796e; width: 1.12rem; height: 1.12rem; }
-.reset { color: #095e57; text-decoration: underline; text-underline-offset: .2em; min-height: 2rem; }
+.search { display: flex; align-items: center; border-radius: .7rem; border: 1px solid #c9dbe2; background: white; }
+.filters .search input, .filters .search button { border: none; background: transparent; min-height: 44px; }
+.filters .search input { flex: 1; width: 100%; font-size: 1rem; padding-inline: .875rem .25rem; outline: none; }
+.search input::placeholder { color: #516b7b; }
+.search input:placeholder-shown { direction: inherit; }
+.filters:not(:has(.reset)) { grid-template-columns: minmax(0,1fr) auto; }
+.search:focus-within { border-color: #08796e; box-shadow: 0 0 0 3px #08796e20; }
+.search button { min-width: 44px; color: #087569; }
+.filters details { display: contents; }
+.filters details::details-content { display: contents; }
+.filters summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  display: inline-flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #c9dbe2;
+  border-radius: .7rem;
+  background: white;
+  min-height: 46px;
+  padding: .5rem .875rem;
+}
+.filters summary::-webkit-details-marker { display: none; }
+.filters summary span { background: #087569; color: white; border-radius: 1rem; padding-inline: .4rem; }
+.filters details[open] summary, .filters summary:hover, .filters .search button:hover { background: #e4f6f0; border-color: #88c5bb; color: #07594f; }
+.options {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 1.25fr) minmax(6rem,.55fr) minmax(10rem,1.25fr);
+  gap: .85rem;
+  align-items: end;
+  padding: 1rem;
+  border-radius: .875rem;
+  border: 1px solid #d6e2e7;
+  background: white;
+}
+.filters details:not([open]) .options { display: none; }
+.options select { width: 100%; }
+.filters .available { min-height: 44px; justify-content: start; }
+.available input { accent-color: #08796e; width: 1.12rem; height: 1.12rem; flex: none; }
+.reset { color: #095e57; text-decoration: underline; text-underline-offset: .2em; min-height: 44px; }
 .status { color: #087064; font-weight: 600; }
 .pager { display: flex; flex-wrap: wrap; margin-block-start: 1.25rem; font-size: .95rem; font-variant-numeric: tabular-nums; }
 .pager :is(a, span, button) { min-width: 2.75rem; }
@@ -41,17 +80,14 @@
 .pager:dir(rtl) svg { transform: scaleX(-1); }
 .filters :focus-visible, .pager :focus-visible, .reset:focus-visible { outline: 3px solid #148776; outline-offset: 3px; }
 .heading { scroll-margin-block-start: 1rem; }
-@media (max-width: 52rem) {
-  .filters { grid-template-columns: 1fr 1fr 1fr; }
-  .filters label:first-child { grid-column: span 2; }
-  .filters button { grid-row: 1; grid-column: 3; }
+@media (max-width: 56rem) {
+  .options { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-@media (max-width: 34rem) {
-  .filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-  .filters label:first-child { grid-column: span 2; }
-  .filters button { grid-row: auto; grid-column: auto; }
-  .filters .available { grid-column: 1 / -1; }
-  .filters .reset { justify-self: start; }
+@media (max-width: 36rem) {
+  .filters { grid-template-columns: minmax(0,1fr) auto; }
+  .filters .reset { grid-column: 1 / -1; justify-self: start; }
+  .options { grid-template-columns: 1fr; }
+  .filters select { font-size: 1rem; }
   .pager { gap: .25rem; }
   .pager :is(a, span, button) { padding-inline: .3rem; min-width: 2.4rem; }
 }

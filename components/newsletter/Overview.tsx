@@ -24,12 +24,19 @@ export function Overview({ data, locale, home }: {
     <nav aria-label={he ? "סקירה כללית" : "Overview"} className={styles.overview}>
       {cards.map(({ Icon, label, value, total, unit, path }) => (
         <Link key={path} href={home + path} prefetch={false}>
-          <span className={styles.metricTitle}><Icon size={18} aria-hidden />{label}
-            <ArrowRight className={he ? "ms-auto rotate-180" : "ms-auto"} size={16} aria-hidden /></span>
+          <span className={styles.gauge} aria-hidden>
+            <svg viewBox="0 0 44 44" fill="none" strokeWidth="3">
+              <circle cx="22" cy="22" r="19" stroke="white" opacity=".16" />
+              {value > 0 && total > 0 && <circle cx="22" cy="22" r="19" stroke="currentColor"
+                pathLength="100" strokeDasharray={`${100 * value / total} 100`} strokeLinecap="round" />}
+            </svg>
+            <Icon size={18} />
+          </span>
+          <span className={styles.metricTitle}>{label}</span>
           <span className={styles.stat}><strong>{number.format(value)}</strong>
             {he ? "מתוך" : "of"} {number.format(total)} {unit}</span>
-          <span className={styles.track} aria-hidden><span style={{ width: (total ? 100 * value / total : 0) + "%" }} /></span>
-          {path === "/campaigns" && data.paused > 0 && <span className="text-sm text-amber-900">
+          <ArrowRight className={he ? "rotate-180" : undefined} size={16} aria-hidden />
+          {path === "/campaigns" && data.paused > 0 && <span className={styles.paused}>
             {he ? "בהשהיה" : "Paused"} · {number.format(data.paused)}
           </span>}
         </Link>
