@@ -1,17 +1,23 @@
-"use client";
+import type { ReactNode } from "react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
+import styles from "./StudioSelect.module.css";
 
-import { StudioDropdown } from "@local/newsletter-studio/StudioDropdown";
-import { useRouter } from "next/navigation";
-import styles from "./Studio.module.css";
-
-export function StudioSelect({ label, current, links }: {
-  label: string; current: string; links: { href: string; label: string }[];
+// Keep the same permission-filtered links available before hydration. Native
+// disclosure puts the destinations in document flow even on a short screen.
+export function StudioSelect({ icon: Icon, label, tool, children }: {
+  icon: LucideIcon;
+  label: string;
+  tool?: string;
+  children: ReactNode;
 }) {
-  const router = useRouter();
   return (
-    <StudioDropdown className={styles.sectionSelect} aria-label={label} value={current}
-      onChange={event => router.push(event.currentTarget.value)}>
-      {links.map(link => <option value={link.href} key={link.href}>{link.label}</option>)}
-    </StudioDropdown>
+    <details className={styles.compact} key={tool ?? label}>
+      <summary>
+        <Icon aria-hidden size={19} />
+        <span>{tool ? <><small>{label}</small>{tool}</> : label}</span>
+        <ChevronDown aria-hidden size={18} />
+      </summary>
+      {children}
+    </details>
   );
 }

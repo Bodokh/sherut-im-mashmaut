@@ -139,7 +139,7 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
     const { createNewsletterMcpServer } = await import("../../lib/newsletter/mcp.ts");
     const actor = await staff("ceo");
     const origin = "https://staff.example.invalid";
-    const server = createNewsletterMcpServer(actor, origin);
+    const server = createNewsletterMcpServer(actor, origin, ["newsletter:drafts"]);
     const client = new Client({ name: "newsletter-integration", version: "1" });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     t.after(async () => { await client.close(); await server.close(); });

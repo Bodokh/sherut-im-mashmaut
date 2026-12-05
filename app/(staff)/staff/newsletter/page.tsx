@@ -15,7 +15,7 @@ import { staffPublicPath } from "@/lib/staff-host";
 import { requireNewsletterActor } from "@/lib/newsletter/session";
 import { readOverview } from "@local/newsletter-studio/overview";
 import { Overview } from "@/components/newsletter/Overview";
-import { authorized, listDraftPage, NewsletterAccessError } from "@/lib/newsletter/store";
+import { authorized, canUseWorkflows, listDraftPage, NewsletterAccessError } from "@/lib/newsletter/store";
 import styles from "@/components/newsletter/Studio.module.css";
 
 export default async function NewsletterIndex({ searchParams }: {
@@ -43,7 +43,7 @@ async function DraftLibrary({ actor, locale, query }: {
       console.error("Could not load newsletter draft list");
       return null;
     }),
-    readOverview(authorized, actor).catch(error => {
+    readOverview(authorized, actor, canUseWorkflows).catch(error => {
       if (error instanceof NewsletterAccessError) notFound();
       console.error("Could not load newsletter overview");
       return null;

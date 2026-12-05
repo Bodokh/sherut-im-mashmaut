@@ -1,0 +1,21 @@
+/* Map Staff's palette once, at the Studio boundary. Email content has its own brand. */
+.studio {
+  --studio-font: var(--font-staff), Arial, sans-serif;
+  --studio-ink: var(--sidebar);
+  --studio-muted: var(--muted-foreground);
+  --studio-border: var(--border);
+  --studio-field-border: var(--input);
+  --studio-surface: var(--card);
+  --studio-canvas: var(--background);
+  --studio-primary: var(--sidebar);
+  --studio-on-primary: var(--sidebar-foreground);
+  --studio-accent: var(--color-brand-700);
+  --studio-on-accent: var(--primary-foreground);
+  --studio-accent-soft: var(--color-brand-50);
+  --studio-focus: var(--ring);
+  --studio-chart-1: var(--color-brand-700);
+  --studio-chart-2: var(--color-green-700);
+  --studio-chart-3: var(--chart-4);
+  --studio-radius: var(--staff-radius-2xl);
+  --studio-control-radius: var(--staff-radius-lg);
+}

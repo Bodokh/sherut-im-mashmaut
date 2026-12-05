@@ -5,8 +5,8 @@ import { registerNewsletterTools } from "@local/newsletter-studio/mcp";
 import { contactListScope, draftScope, reportScope, segmentScope, smsDraftScope } from "../staff-mcp/config";
 import { contacts, sms } from "./sms-services";
 import { newsletterBrand } from "./brand";
-import { audience, campaigns, emailOnlyAudience, emailOnlyCampaigns, events } from "./services";
-import { createDraft, getDraft, listDrafts, type NewsletterActor, updateDraft } from "./store";
+import { audience, campaigns, emailOnlyAudience, emailOnlyCampaigns, emailOnlyEvents, events } from "./services";
+import { createDraft, emailOnlyDrafts, getDraft, listDrafts, NewsletterAccessError, type NewsletterActor, updateDraft } from "./store";
 
 export function createNewsletterMcpServer(actor: NewsletterActor, staffOrigin: string, scopes: readonly string[] = []) {
   const server = new McpServer({ name: "imashmaut-staff", version: "1.0.0" });
@@ -15,9 +15,10 @@ export function createNewsletterMcpServer(actor: NewsletterActor, staffOrigin: s
 }
 
 export function attachNewsletterTools(server: McpServer, actor: NewsletterActor, staffOrigin: string, scopes: readonly string[]) {
-  const combined = [draftScope, smsDraftScope, contactListScope].every(scope => scopes.includes(scope));
+  if (!scopes.includes(draftScope)) throw new NewsletterAccessError();
+  const combined = scopes.includes(smsDraftScope) && scopes.includes(contactListScope);
   const segmentAudience = scopes.includes(contactListScope) ? audience : emailOnlyAudience;
-  const segmentCampaigns = scopes.includes(contactListScope) ? campaigns : emailOnlyCampaigns;
+  const visibleCampaigns = scopes.includes(contactListScope) ? campaigns : emailOnlyCampaigns;
   registerNewsletterTools(server, {
     projectDrafts: combined && scopes.includes(segmentScope) ? {
       preview: async (who, input) => (await import("./studio-services")).projects.preview(who, input),
@@ -28,9 +29,13 @@ export function attachNewsletterTools(server: McpServer, actor: NewsletterActor,
     } : undefined,
     actor,
     brand: newsletterBrand,
-    store: { createDraft, getDraft, listDrafts, updateDraft },
-    segments: scopes.includes(segmentScope) ? { listSegments: segmentAudience.listSegments, preview: segmentCampaigns.preview } : undefined,
-    reports: scopes.includes(reportScope) ? { list: campaigns.list, report: events.report } : undefined,
+    store: scopes.includes(contactListScope)
+      ? { createDraft, getDraft, listDrafts, updateDraft } : emailOnlyDrafts,
+    segments: scopes.includes(segmentScope) ? { listSegments: segmentAudience.listSegments, preview: visibleCampaigns.preview } : undefined,
+    reports: scopes.includes(reportScope) ? {
+      list: visibleCampaigns.list,
+      report: scopes.includes(contactListScope) ? events.report : emailOnlyEvents.report,
+    } : undefined,
     smsDrafts: scopes.includes(smsDraftScope) ? { saveTemplate: sms.saveTemplate } : undefined,
     contactLists: scopes.includes(contactListScope) ? { lists: contacts.lists, saveList: contacts.saveList } : undefined,
     reviewBaseUrl: staffOrigin + "/newsletter",

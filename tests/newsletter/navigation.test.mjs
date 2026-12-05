@@ -36,7 +36,7 @@ function* elements(node) {
   yield* elements(node.props.children);
 }
 
-async function render(role, activeUser = "current", communications = role === "ceo") {
+async function render(role, activeUser = "current", communications = role === "ceo", page = {}) {
   const frame = load("mentoring/staff-frame", {
     "@clerk/nextjs": { useAuth: () => ({ userId: activeUser, isLoaded: true }) },
     "next/navigation": { usePathname: () => "/staff/newsletter/sms" },
@@ -50,15 +50,18 @@ async function render(role, activeUser = "current", communications = role === "c
     } },
     "@local/newsletter-studio/locale": { localeInfo: () => ({ languageTag: "en", dir: "ltr" }) },
     "@/lib/newsletter/managers": { canManageCommunications: async id => id === "current" && communications },
-    "@/lib/newsletter/locale": { studioText: { en: {} } },
-    "./StudioSelect": { StudioSelect: "studio-select" },
+    "@/lib/newsletter/locale": { studioText: { en: { studio: "Studio" }, he: { studio: "סטודיו" } } },
+    "./StudioSelect": load("newsletter/StudioSelect", { "./StudioSelect.module.css": { default: {} } }),
+    "./StudioSelect.module.css": { default: {} },
     "./LocaleSwitch": { LocaleSwitch: "switch" }, "./Studio.module.css": { default: {} },
   });
-  const tree = await navigation.NewsletterNavigation({ userId: "current", current: "/sms", locale: "en", children: { type: "body", props: {} } });
+  const tree = await navigation.NewsletterNavigation({ userId: "current", current: "/sms", locale: "en", ...page, children: { type: "body", props: {} } });
   assert.equal(tree.props.member?.phone, undefined);
   const nodes = [...elements(tree)];
+  const disclosure = nodes.find(node => node.type === "details");
+  const compact = [...elements(disclosure)];
   const links = nodes.filter(node => node.type === "link").map(node => node.props.href);
-  return { links, nodes };
+  return { links, nodes, compact };
 }
 
 test("newsletter-only users have one independent page with no mentoring or SMS controls", async () => {
@@ -76,7 +79,7 @@ test("embedded staff pages share one main element, with contact tools restricted
     assert.equal(links.includes("/staff/team"), role !== "mentor");
     for (const page of ["contacts", "sms"]) {
       const count = links.filter(path => path === "/staff/newsletter/" + page).length;
-      assert.equal(count, role === "ceo" ? 2 : 0);
+      assert.equal(count, role === "ceo" ? 3 : 0); // Staff sidebar and both responsive layouts.
     }
     if (role === "ceo") assert.equal(nodes.filter(node => node.props.isActive).length, 1);
   }
@@ -98,4 +101,29 @@ test("switching accounts hides the previously rendered studio and sidebar", asyn
     assert.deepEqual(links, ["/staff"]);
     assert.ok(!nodes.some(node => node.type === "body"));
   }
+});
+
+test("compact Studio exposes the same authorized links without requiring client JavaScript", async () => {
+  for (const role of [null, "mentor", "ceo"]) {
+    const { nodes, compact } = await render(role, "current", role === "ceo", { current: "/campaigns" });
+    const menus = nodes.filter(node => node.type === "nav" && node.props["aria-label"] === "Studio");
+    assert.equal(menus.length, 2);
+    const destinations = menu => [...elements(menu)].filter(node => node.type === "link").map(node => node.props.href);
+    assert.deepEqual(destinations(menus[0]), destinations(menus[1]));
+    assert.equal(destinations(menus[0]).includes("/staff/newsletter/studio/projects"), role === "ceo");
+    assert.equal(compact.filter(node => node.type === "summary").length, 1);
+    assert.deepEqual(compact.filter(node => node.props["aria-current"] === "page").map(node => node.props.href),
+      ["/staff/newsletter/campaigns"]);
+  }
+});
+
+test("compact Hebrew tool navigation names the current tool and keeps both levels distinct", async () => {
+  const { compact } = await render("ceo", "current", true, {
+    current: "/studio/projects", locale: "he",
+    tools: { current: "אוטומציות", links: { type: "link", props: { href: "/staff/newsletter/studio/flows", "aria-current": "page" } } },
+  });
+  assert.ok(JSON.stringify(compact.find(node => node.type === "summary")).includes("אוטומציות"));
+  assert.deepEqual(compact.filter(node => node.type === "nav").map(node => node.props["aria-label"]), ["כלי הסטודיו", "סטודיו"]);
+  assert.equal(compact.find(node => node.props["aria-current"] === "location").props.href, "/staff/newsletter/studio/projects");
+  assert.equal(compact.find(node => node.props["aria-current"] === "page").props.href, "/staff/newsletter/studio/flows");
 });

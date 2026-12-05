@@ -23,9 +23,9 @@ const messages = {
     reports: "Read campaign summaries, delivery and engagement totals.",
     ceo: "Optional · CEO or communications manager",
     sms: "Create an unsent SMS template and open it in Staff to choose recipients.",
-    lists: "View list names and counts or create an empty list.",
+    lists: "View list names and counts or create an empty list. Also allows reading and editing personalized workflow drafts and, with report access, viewing their campaign reports.",
     combined: "With SMS drafts and contact lists enabled, add segments to estimate costs and propose a combined email and SMS campaign. Add reports for performance trends and suggestions.",
-    privacy: "The assistant cannot access recipient addresses or phone numbers, change consent or send messages. Staff approve campaigns in the studio.",
+    privacy: "Drafts may contain personal details. The assistant cannot browse individual contact records, change consent or send messages. Staff approve campaigns in the studio.",
   },
   he: {
     title: "חיבור לעוזר הבינה המלאכותית",
@@ -44,9 +44,9 @@ const messages = {
     reports: "צפייה בסיכומי קמפיינים ובנתוני מסירה ומעורבות מצטברים.",
     ceo: "לבחירה · למנכ״ל או למנהלי תקשורת",
     sms: "יצירת תבנית SMS ללא שליחה ופתיחתה במערכת הצוות לבחירת נמענים.",
-    lists: "הצגת שמות רשימות ומספרי נמענים או יצירת רשימה ריקה.",
+    lists: "צפייה בשמות הרשימות ובמספר אנשי הקשר ויצירת רשימה ריקה. ההרשאה מאפשרת גם לקרוא ולערוך טיוטות אישיות של תהליכי עבודה, ועם הרשאה לדוחות גם לצפות בדוחות שלהן.",
     combined: "אחרי מתן הרשאות לטיוטות SMS ולרשימות אנשי קשר, אפשר להוסיף הרשאה לפלחי קהל כדי לקבל אומדן עלויות והצעה לקמפיין משולב בדוא״ל ובמסרונים. הרשאה לדוחות מאפשרת לקבל מגמות והמלצות.",
-    privacy: "לעוזר אין גישה לכתובות הדוא״ל ולמספרי הטלפון של הנמענים. אין לו אפשרות לשנות הסכמה או לשלוח הודעות. אישור השליחה נעשה בסטודיו.",
+    privacy: "טיוטות עשויות להכיל פרטים אישיים. לעוזר אין גישה לכרטיסי אנשי הקשר ואין לו אפשרות לשנות הסכמה או לשלוח הודעות. אישור השליחה נעשה בסטודיו.",
   },
 };
 
@@ -66,7 +66,7 @@ export default async function ConnectionsPage() {
 
   return (
     <NewsletterNavigation current="/connections" locale={locale} userId={actor.userId}>
-      <section className="space-y-4 rounded-2xl bg-[#102d40] p-5 text-white sm:p-8">
+      <section className="space-y-4 rounded-2xl bg-[var(--studio-primary)] p-5 text-white sm:p-8">
         <p className="text-sm font-semibold text-[#a7eddb]">
           {!config ? copy.unavailable : local ? copy.local : copy.configured}
         </p>
@@ -85,7 +85,7 @@ export default async function ConnectionsPage() {
         <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
           {permissions.map(([scope, Icon, description, requirement]) => (
             <li key={scope} className="flex items-start gap-3 p-4 sm:items-center sm:gap-5 sm:px-6">
-              <Icon className="mt-1 shrink-0 text-[#08796e] sm:mt-0" size={21} aria-hidden />
+              <Icon className="mt-1 shrink-0 text-[var(--studio-accent)] sm:mt-0" size={21} aria-hidden />
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                 <code dir="ltr" className="break-all text-sm font-semibold">{scope}</code>
                 <span className="text-sm font-medium text-[#496272]">{requirement}</span>
@@ -96,7 +96,7 @@ export default async function ConnectionsPage() {
         </ul>
         <p className="mt-4 max-w-3xl leading-7">{copy.combined}</p>
         <p className="mt-4 flex items-start gap-2 text-sm leading-6 text-[#496272]">
-          <ShieldCheck className="mt-0.5 shrink-0 text-[#08796e]" size={19} aria-hidden />
+          <ShieldCheck className="mt-0.5 shrink-0 text-[var(--studio-accent)]" size={19} aria-hidden />
           {copy.privacy}
         </p>
       </section>

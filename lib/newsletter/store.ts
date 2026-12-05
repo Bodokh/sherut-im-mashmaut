@@ -22,4 +22,12 @@ export function authorized<T>(actor: NewsletterActor, run: (client: PoolClient) 
   });
 }
 
-export const { listDrafts, listDraftPage, listVersions, getDraft, createDraft, updateDraft } = createDraftStore(authorized);
+export async function canUseWorkflows(client: PoolClient, actor: NewsletterActor) {
+  return await studioAccess(client, actor) === "communications";
+}
+
+export const { listDrafts, listDraftPage, listVersions, getDraft, createDraft, updateDraft } =
+  createDraftStore(authorized, canUseWorkflows);
+
+// A narrower OAuth grant must stay narrow even when its owner is the CEO.
+export const emailOnlyDrafts = createDraftStore(authorized, async () => false);

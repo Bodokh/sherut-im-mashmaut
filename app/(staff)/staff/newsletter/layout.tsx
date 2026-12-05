@@ -1,3 +1,5 @@
+import "@local/newsletter-studio/theme.css";
+import theme from "@/components/newsletter/ImashmautTheme.module.css";
 import type { ReactNode } from "react";
 import { localeInfo } from "@local/newsletter-studio/locale";
 import { getNewsletterLocale, studioText } from "@/lib/newsletter/locale";
@@ -10,5 +12,5 @@ export async function generateMetadata() {
 
 export default async function NewsletterLayout({ children }: { children: ReactNode }) {
   const { languageTag, dir } = localeInfo(await getNewsletterLocale());
-  return <div lang={languageTag} dir={dir}>{children}</div>;
+  return <div data-studio-theme="imashmaut" className={theme.studio} lang={languageTag} dir={dir}>{children}</div>;
 }

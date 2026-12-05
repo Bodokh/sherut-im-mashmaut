@@ -15,7 +15,8 @@ const tracking = {
   trackOpens: process.env.NEWSLETTER_TRACK_OPENS === "true",
   trackClicks: process.env.NEWSLETTER_TRACK_CLICKS === "true",
 };
-export const events = createEvents(authorized, withTransaction, tracking);
+export const events = createEvents(authorized, withTransaction, tracking, {}, canUseContactRules);
+export const emailOnlyEvents = createEvents(authorized, withTransaction, tracking, {}, noContactRules);
 const delivery = {
   tracking,
   authorized, transaction: withTransaction, brand: newsletterBrand, provider, from, replyTo,

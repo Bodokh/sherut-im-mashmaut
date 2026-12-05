@@ -10,21 +10,23 @@ import { studioText } from "@/lib/newsletter/locale";
 import { StudioSelect } from "./StudioSelect";
 import { LocaleSwitch } from "./LocaleSwitch";
 import styles from "./Studio.module.css";
+import nav from "./StudioSelect.module.css";
 
 const tabs = [
   ["", "drafts", Files],
-  ["/audience", "audience", UsersRound],
   ["/campaigns", "campaigns", ChartNoAxesCombined],
-  ["/contacts", "contacts", BookUser],
   ["/sms", "sms", MessageSquareText],
+  ["/audience", "audience", UsersRound],
+  ["/contacts", "contacts", BookUser],
   ["/studio/projects", "tools", PanelsTopLeft],
   ["/connections", "connections", Plug],
 ] as const;
 
-export async function NewsletterNavigation({ current, locale, userId, children }: {
+export async function NewsletterNavigation({ current, locale, userId, tools, children }: {
   current: (typeof tabs)[number][0] | "/managers";
   locale: StudioLocale;
   userId: string;
+  tools?: { current: string; links: ReactNode };
   children: ReactNode;
 }) {
   // Use only the already-bound identity. A newsletter grant does not establish
@@ -43,33 +45,37 @@ export async function NewsletterNavigation({ current, locale, userId, children }
   const { languageTag, dir } = localeInfo(locale);
   const visibleTabs = tabs.filter(([path]) => canManage ||
     (path !== "/contacts" && path !== "/sms" && path !== "/studio/projects"));
+  const active = visibleTabs.find(([path]) => path === current);
+  const primary = (
+    <nav aria-label={copy.studio} className={nav.tabs}>
+      {visibleTabs.map(([path, label, Icon]) => (
+        <Link key={path} href={staffPublicPath("/staff/newsletter" + path)} prefetch={false}
+          data-divider={path === "/audience" || path === (canManage ? "/studio/projects" : "/connections") || undefined}
+          aria-current={current === path ? (tools ? "location" : "page") : undefined}>
+          <Icon size={17} aria-hidden />{copy[label]}
+        </Link>
+      ))}
+    </nav>
+  );
+  const secondary = tools && canManage && (
+    <nav aria-label={copy.tools} className={nav.tools}>{tools.links}</nav>
+  );
   const content = (
     <div lang={languageTag} dir={dir} className="mx-auto w-full max-w-6xl px-4 py-5 text-[#102d40]">
       {!member && (
         <nav className={styles.utilities} aria-label={copy.staff}>
           <Link href={staffPublicPath("/staff")} prefetch={false}><House size={16} aria-hidden />{copy.staff}</Link>
+          <LocaleSwitch locale={locale} />
           <Link href={staffPublicPath("/staff/logout")} prefetch={false}><LogOut size={16} aria-hidden />{copy.signOut}</Link>
         </nav>
       )}
-      <nav aria-label={copy.studio} className={styles.navigation}>
-        <StudioSelect label={copy.studio} current={staffPublicPath("/staff/newsletter" + current)}
-          links={[
-            ...visibleTabs.map(([path, label]) => ({ href: staffPublicPath("/staff/newsletter" + path), label: copy[label] })),
-            ...(current === "/managers" && ceo ? [{ href: staffPublicPath("/staff/newsletter/managers"), label: copy.permissions }] : []),
-          ]} />
-        <div className={styles.tabs}>
-          {visibleTabs.map(([path, label, Icon]) => {
-            return (
-              <Link key={path} href={staffPublicPath("/staff/newsletter" + path)} prefetch={false}
-                aria-current={current === path ? "page" : undefined}
-                className={styles.tab}>
-                <Icon size={17} aria-hidden />{copy[label]}
-              </Link>
-            );
-          })}
-        </div>
-        {!member && <LocaleSwitch locale={locale} />}
-      </nav>
+      <div className={nav.navigation}>
+        <div className={nav.wide}>{primary}{secondary}</div>
+        <StudioSelect icon={active?.[2] ?? Users} label={active ? copy[active[1]] : copy.permissions}
+          tool={canManage ? tools?.current : undefined}>
+          {secondary}{primary}
+        </StudioSelect>
+      </div>
       <div className={current === "/managers" ? "space-y-6" : undefined}>{children}</div>
     </div>
   );

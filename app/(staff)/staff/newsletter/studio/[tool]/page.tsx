@@ -7,15 +7,15 @@ import { isNewsletterCeo } from "@/lib/newsletter/managers";
 import { requireSmsActor } from "@/lib/newsletter/session";
 import { staffPublicPath } from "@/lib/staff-host";
 import { StudioTool } from "./StudioTool";
-import styles from "./tools.module.css";
+import { CalendarDays, ChartNoAxesCombined, Workflow, ClipboardList, GraduationCap, BellRing } from "lucide-react";
 
 const tools = {
-  projects: { en: "Projects & calendar", he: "פרויקטים ולוח שנה" },
-  insights: { en: "Insights", he: "נתונים ומגמות" },
-  flows: { en: "Automations", he: "אוטומציות" },
-  forms: { en: "Forms & events", he: "טפסים ואירועים" },
-  mentoring: { en: "Mentoring", he: "ליווי" },
-  limits: { en: "Limits & alerts", he: "מגבלות והתראות" },
+  projects: { Icon: CalendarDays, en: "Projects & calendar", he: "פרויקטים ולוח שנה" },
+  insights: { Icon: ChartNoAxesCombined, en: "Insights", he: "נתונים ומגמות" },
+  flows: { Icon: Workflow, en: "Automations", he: "אוטומציות" },
+  forms: { Icon: ClipboardList, en: "Forms & events", he: "טפסים ואירועים" },
+  mentoring: { Icon: GraduationCap, en: "Mentoring", he: "ליווי" },
+  limits: { Icon: BellRing, en: "Limits & alerts", he: "מגבלות והתראות" },
 };
 export type Tool = keyof typeof tools;
 function isTool(value: string): value is Tool {
@@ -33,12 +33,15 @@ export default async function StudioPage({ params, searchParams }: {
   const proposal = z.uuid().optional().safeParse(query.proposal);
   if (!proposal.success || (proposal.data && tool !== "projects")) notFound();
   const root = staffPublicPath("/staff/newsletter");
-  return <NewsletterNavigation current="/studio/projects" locale={locale} userId={actor.userId}>
-    <nav className={styles.tools} aria-label={locale === "he" ? "כלי הסטודיו" : "Studio tools"}>
-      {Object.entries(tools).map(([key, label]) => key === "mentoring" && !ceo ? null :
-        <Link key={key} href={root + "/studio/" + key} prefetch={false}
-          aria-current={key === tool ? "page" : undefined}>{label[locale]}</Link>)}
-    </nav>
+  const links = Object.entries(tools).map(([key, { Icon, ...label }]) =>
+    key === "mentoring" && !ceo ? null : (
+      <Link key={key} href={root + "/studio/" + key} prefetch={false}
+        aria-current={key === tool ? "page" : undefined}>
+        <Icon size={16} aria-hidden />{label[locale]}
+      </Link>
+    ));
+  return <NewsletterNavigation current="/studio/projects" locale={locale} userId={actor.userId}
+    tools={{ current: tools[tool][locale], links }}>
     <StudioTool key={[actor.userId, tool, proposal.data].join(":")} accountId={actor.userId}
       locale={locale} tool={tool} root={root} ceo={ceo} proposalId={proposal.data} />
   </NewsletterNavigation>;

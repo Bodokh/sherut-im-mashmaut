@@ -29,6 +29,7 @@ const mock = "data:text/javascript," + encodeURIComponent(`
   export const authorized = async () => {throw new Error("tools/list must not query subscriber data")};
   export const getDraft = async () => null;
   export const updateDraft = async () => {throw new DraftConflictError()};
+  export const emailOnlyDrafts = { createDraft, getDraft, listDrafts, updateDraft };
 `);
 const hook = registerHooks({
   resolve(name, ctx, next) {

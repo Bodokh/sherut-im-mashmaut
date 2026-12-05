@@ -13,7 +13,8 @@ export function useNewsletterRequest(accountId: string, locale: StudioLocale) {
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result) {
-      throw new Error(result?.error || (locale === "he" ? "הפעולה לא הושלמה. נסי שוב." : "The request failed. Please try again."));
+      const message = result?.error || (locale === "he" ? "הפעולה לא הושלמה. נסי שוב." : "The request failed. Please try again.");
+      throw Object.assign(new Error(message), { status: response.status });
     }
     return result.data;
   }, [accountId, locale]);

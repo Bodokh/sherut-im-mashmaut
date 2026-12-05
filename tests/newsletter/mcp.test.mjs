@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 // Exercise SDK discovery, validation, calls and response serialization without a database.
 const store = `
   import { DraftConflictError, NewsletterAccessError } from "${import.meta.resolve("@local/newsletter-studio/store")}";
+  export { NewsletterAccessError };
   export const calls = [];
   export const sms = {}, contacts = {};
   const id = "96d0c95f-1a7b-4b91-90e0-b64205c0c112";
@@ -49,6 +50,7 @@ const store = `
         links: [{ url: "/private" }], failures: [{ reason: "private" }], email: "private@example.org" };
     },
   };
+  export const emailOnlyEvents = events;
   export async function createDraft(actor, content, key) {
     calls.push({ actor, content, key });
     if (key === "reused") throw new DraftConflictError();
@@ -64,6 +66,7 @@ const store = `
     if (draft.revision !== expected) throw new DraftConflictError();
     return draft = { id, subject: content.subject, revision: expected + 1, content };
   }
+  export const emailOnlyDrafts = { createDraft, getDraft, listDrafts, updateDraft };
 `;
 const stub = "data:text/javascript," + encodeURIComponent(store);
 const hooks = registerHooks({
@@ -200,7 +203,11 @@ test("combined MCP tools require the intersection of their OAuth scopes", async 
     const names = (await client.listTools()).tools.map(tool => tool.name);
     assert.deepEqual(names.filter(name => [...projects, ...insights].includes(name)).sort(), expected.slice().sort());
   }
-  for (const omitted of base) await check([...base.filter(scope => scope !== omitted), segments, reports], []);
+  const { NewsletterAccessError } = await import(stub);
+  for (const scopes of [[], [...base.slice(1), segments, reports]]) {
+    assert.throws(() => createNewsletterMcpServer(actor, "http://localhost:3000/staff", scopes), NewsletterAccessError);
+  }
+  for (const omitted of base.slice(1)) await check([...base.filter(scope => scope !== omitted), segments, reports], []);
   await check([...base, segments], projects);
   await check([...base, reports], insights);
   await check([...base, segments, reports], [...projects, ...insights]);

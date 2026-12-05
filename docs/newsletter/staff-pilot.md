@@ -22,7 +22,7 @@ For rollback, stop new approvals, cancel outstanding SMS work and allow active r
 
 Release 0.6.0 adds the Staff overview, section styles and campaign comparisons. Install the matching editor, renderer and MCP server together. Refresh cached MCP definitions. Earlier editors cannot read drafts with a `style` field, so pause editing before a rollback and retain those revisions. No new migrations or scopes are required.
 
-The overview includes local campaigns in its completion count. Comparisons cover up to seven earlier completed Resend campaigns. Delivery uses accepted recipients as its denominator. Opens and clicks use delivered recipients. Historic sends without evidence of tracking show unavailable rates. The chart combines recipient counts when comparing against multiple sends.
+The overview includes local campaigns in its completion count. Comparisons cover up to seven earlier completed Resend campaigns. Delivery, unique opens and unique clicks use provider-accepted messages as their denominator. Engagement rates include only messages with the corresponding tracking enabled. Historic sends without evidence of tracking show unavailable rates. The chart combines recipient counts when comparing against multiple sends.
 
 Release 0.5.0 adds **Custom HTML** under **Add a section**. Clients can fetch the example from `get_newsletter_template` and submit `{"type":"html","html":"<p>Welcome</p>"}` alongside standard blocks. Refresh cached MCP tool definitions. Existing scopes and migrations are unchanged. Install the matching renderer and editor before enabling writes. If reverting to an older package, pause edits and preserve drafts containing HTML until a compatible renderer is restored.
 
@@ -66,7 +66,7 @@ Choose **Run an A/B test** on a regular email. Compare two subjects or select an
 
 An even split sends each eligible recipient one version. For a sample, select a whole percentage from 1 to 99, a tracked click or open rate, and a wait from 1 to 168 hours. Check the proposed sample and the remaining count. **The separate approval for the remaining audience authorizes a later send without another prompt.** Pause the campaign before that deadline to stop the next stage. Cancellation prevents sending to the remaining recipients.
 
-The wait starts after sample processing finishes. The decision compares unique responders per accepted sample recipient, while the ordinary engagement dashboard uses delivered recipients. Each version needs at least 30 acceptances and at least five expected responses and nonresponses under the pooled rate. B must outperform A in a two-sided test with `p < 0.05`. Otherwise the remaining eligible recipients receive A. A fallback does not establish that A performed better. Read sample results separately from the remaining send. Automated opens and link scanners can skew both metrics.
+The wait starts after sample processing finishes. The decision compares unique responders per accepted sample recipient. The engagement dashboard uses accepted messages across the campaign. Each version needs at least 30 acceptances and at least five expected responses and nonresponses under the pooled rate. B must outperform A in a two-sided test with `p < 0.05`. Otherwise the remaining eligible recipients receive A. A fallback does not establish that A performed better. Read sample results separately from the remaining send. Automated opens and link scanners can skew both metrics.
 
 ### Profiles and dynamic audiences
 
@@ -121,7 +121,7 @@ After updating the client registration, refresh tool discovery and reauthorize f
 | Both communications scopes plus `newsletter:segments` | `estimate_campaign_project`, `propose_campaign_project` |
 | Both communications scopes plus `newsletter:reports` | `get_campaign_insights` |
 
-The two communications scopes require the base draft scope and an active CEO or communications manager. The compatibility endpoint remains email-only. Check each permission separately with a CEO, a communications manager and an email-only manager. The email-only manager must not see these tools, even with both optional scopes. Neither permission exposes individual contacts, changes membership or consent, or authorizes sending.
+The two communications scopes require the base draft scope and an active CEO or communications manager. The compatibility endpoint remains email-only. Check each permission separately with a CEO, a communications manager and an email-only manager. The email-only manager must not see these tools, even with both optional scopes. The assistant cannot browse individual directory records, change membership or consent, or send messages. The contact-list scope also allows authorized staff to read and edit personalized workflow drafts through the draft tools. With the reports scope, it includes workflow campaign reports. Draft copy and subjects may contain personal information. Without the contact-list scope, workflow drafts and their campaign reports are excluded.
 
 Use `create_sms_draft` with a name, language, message and fresh UUID as `idempotencyKey`. Retry an identical operation with the same key. The review URL opens the saved template in Staff. The user must choose recipients and review the personalized messages and cost before approval. List results show names and aggregate counts. Creating an existing list by name returns its ID without changing its members.
 
@@ -149,7 +149,7 @@ In the subscriber directory, search by email, name, source and tag. Filter by la
 
 ### Reading the reports
 
-Switch between Hebrew and English and check the selected campaign, including its date and provider. Delivery rate is delivered messages divided by provider acceptances. Unique openers and unique clickers each use delivered messages as the denominator. A recipient can appear in both. When delivery receipts are missing or late, the report omits rates with zero denominators or numerators larger than the denominator. Disabled tracking can show unavailable instead of zero. Automated scanners and mail privacy settings may affect the readings.
+Switch between Hebrew and English and check the selected campaign, including its date and provider. Delivery rate is delivered messages divided by provider acceptances. Unique openers and unique clickers each use provider-accepted messages with the relevant tracking enabled as the denominator. A recipient can appear in both. When delivery receipts are missing or late, the report omits rates with zero denominators or numerators larger than the denominator. Disabled tracking can show unavailable instead of zero. Automated scanners and mail privacy settings may affect the readings.
 
 Check delivery problems, complaints and opt-outs separately. Delayed messages can also be pending, and complaints can follow delivery. The links table excludes privacy and subscription controls. The audience overview uses all non-archived contacts, and each segment bar shows its share of eligible contacts. Use the preview count for overlapping segments.
 
