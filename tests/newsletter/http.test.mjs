@@ -131,7 +131,7 @@ for (const [path, { POST }, { GET }, issuerKey] of [
     assert.match(response.headers.get("cache-control"),/no-store/);
     const optionalEmail = [
       ["newsletter:segments", ["search_newsletter_segments", "count_newsletter_recipients"]],
-      ["newsletter:reports", ["list_newsletter_campaigns", "get_newsletter_campaign_report"]],
+      ["newsletter:reports", ["list_newsletter_campaigns", "get_newsletter_campaign_report", "compare_newsletter_campaigns"]],
     ];
     for (const [scope, extra] of optionalEmail) {
       session.oauth.scopes = ["newsletter:drafts",scope];

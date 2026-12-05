@@ -31,13 +31,18 @@ const store = `
     },
     async list(actor) {
       check(actor);
-      return [{ id, draftId: id, revision: 3, subject: "Stories", total: 8, recipients: ["private@example.org"] }];
+      return [{ id, draftId: id, revision: 3, subject: "Stories", alternateSubject: "Alternate title", total: 8, recipients: ["private@example.org"] }];
     },
   };
   export const emailOnlyAudience = audience, emailOnlyCampaigns = campaigns;
   export const events = {
     async report(actor, campaignId) {
       check(actor);
+      if (campaignId === "a1d9cfa1-015a-4361-a152-98019efb0c53") {
+        return { accepted: 10, delivered: 10, trackOpens: true, opened: 6, trackClicks: true, clicked: 2,
+          metadata: { mode: "resend", status: "completed", subject: "Earlier", language: "en", internal: "private" },
+          variants: [{variant:"B",subject:"Alternate title",assigned:5,accepted:5,delivered:5,opened:3,clicked:1,recipient:"private"}] };
+      }
       if (campaignId !== id) throw new Error("private report error");
       return { delivered: 7, failed: 1, trackOpens: false, opened: 0, clicked: 1, trackClicks: true,
         accepted: 8, bounced: 0, delayed: 0, complained: 0, pending: 0, suppressed: 0, unsubscribed: 1, lastEventAt: null,
@@ -121,7 +126,7 @@ test("optional grants independently expose audience counts and campaign aggregat
   const call = (client, name, args = {}) => client.callTool({ name, arguments: args });
   for (const client of [segments, reports]) {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 10);
+    assert.equal(tools.length, client === reports ? 11 : 10);
     const mutations = tools.filter(tool => !tool.annotations.readOnlyHint).map(tool => tool.name).sort();
     assert.deepEqual(mutations, ["create_newsletter_draft", "duplicate_newsletter_draft", "update_newsletter_draft"]);
   }
@@ -140,7 +145,18 @@ test("optional grants independently expose audience counts and campaign aggregat
     id, delivered: 7, failed: 1, trackOpens: false, opened: 0, clicked: 1, trackClicks: true,
     accepted: 8, bounced: 0, delayed: 0, complained: 0, pending: 0, suppressed: 0, unsubscribed: 1, lastEventAt: null,
   });
+  const comparison = "compare_newsletter_campaigns";
+  const pair = { id, baselineId: "a1d9cfa1-015a-4361-a152-98019efb0c53" };
+  assert.equal((await call(segments, comparison, pair)).isError, true);
+  const byAlternate = await call(reports, "list_newsletter_campaigns", { query: "alternate" });
+  assert.equal(byAlternate.structuredContent.items[0].alternateSubject, "Alternate title");
+  const compared = await call(reports, comparison, pair);
+  assert.equal(compared.structuredContent.baseline.variants[0].clicked, 1);
+  assert.equal(compared.structuredContent.changePercentagePoints.opened, null);
   const revoked = await connect(t, { ...actor, userId: "revoked" }, ["newsletter:drafts", "newsletter:reports"]);
+  const forbidden = await call(revoked, comparison, pair);
+  assert.equal(forbidden.isError, true);
+  assert.doesNotMatch(JSON.stringify([byAlternate, compared, forbidden]), /private|fingerprint|recipients|rules/);
   const denied = await call(revoked, "get_newsletter_campaign_report", { id });
   assert.equal(denied.isError, true);
   assert.doesNotMatch(JSON.stringify([search, count, campaigns, report, denied]), /private|fingerprint|recipients|rules/);

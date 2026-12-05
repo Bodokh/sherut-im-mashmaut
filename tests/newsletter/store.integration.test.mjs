@@ -29,6 +29,7 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
   delete process.env.VERCEL;
   delete process.env.VERCEL_ENV;
   Object.assign(process.env, {
+    NEWSLETTER_SMS_DELIVERY: "local", NEWSLETTER_SMS_PRICE_PER_SEGMENT: "0.02",
     NODE_ENV: "test", NEWSLETTER_DELIVERY: "local", NEWSLETTER_PUBLIC_ORIGIN: "http://localhost:3000",
     NEWSLETTER_OUTBOX_NAME: "studio-test-" + randomUUID(), CRON_SECRET: randomUUID(),
     NEWSLETTER_FROM: "editor@example.test", NEWSLETTER_REPLY_TO: "reply@example.test",
@@ -301,5 +302,9 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
       organization_id: org, phone: number, status: "unsubscribed", actor_user_id: null, evidence: "Micropay outbound SMS block",
     })));
     assert.equal((await pool.query("SELECT 1 FROM newsletter.sms_permissions WHERE phone=$1", [unknown])).rowCount, 0);
+  });
+  await t.test("reviewed journeys across the installed Staff email and SMS services", async () => {
+    const { verifyStaffJourneys } = await import("./journeys.fixture.mjs");
+    await verifyStaffJourneys(pool);
   });
 });

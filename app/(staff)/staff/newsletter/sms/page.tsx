@@ -8,12 +8,13 @@ import { smsProvider } from "@/lib/newsletter/sms-provider";
 import { SmsWorkspace } from "./SmsWorkspace";
 
 export default async function SmsPage({ searchParams }: {
-  searchParams: Promise<{ template?: string | string[] }>;
+  searchParams: Promise<{ template?: string | string[]; report?: string | string[] }>;
 }) {
-  const [actor, locale, { template }] = await Promise.all([requireSmsActor(), getNewsletterLocale(), searchParams]);
+  const [actor, locale, { template, report }] = await Promise.all([requireSmsActor(), getNewsletterLocale(), searchParams]);
+  if (report !== undefined && (template !== undefined || typeof report !== "string" || !z.uuid().safeParse(report).success)) notFound();
   if (template !== undefined && (typeof template !== "string" || !z.uuid().safeParse(template).success)) notFound();
   return <NewsletterNavigation current="/sms" locale={locale} userId={actor.userId}>
-    <SmsWorkspace key={actor.userId + ":" + (template ?? "")} accountId={actor.userId} locale={locale}
-      mode={smsProvider.mode} providerLabel="Micropay" initialTemplateId={template} {...smsSettings} />
+    <SmsWorkspace key={actor.userId + ":" + (template ?? report ?? "")} accountId={actor.userId} locale={locale}
+      mode={smsProvider.mode} providerLabel="Micropay" initialTemplateId={template} initialReportId={report} {...smsSettings} />
   </NewsletterNavigation>;
 }

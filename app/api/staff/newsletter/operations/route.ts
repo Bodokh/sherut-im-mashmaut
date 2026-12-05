@@ -35,6 +35,9 @@ async function perform(actor: NewsletterActor, {operation,input}: z.infer<typeof
     case "flows.save": return flows.save(actor, input);
     case "flows.toggle": return flows.toggle(actor, input);
     case "flows.archive": return flows.archive(actor, input);
+    case "flows.exit": return flows.exit(actor, input);
+    case "flowSmsPreview": return sms.flowSmsPreview(actor, input);
+    case "flowSmsApprove": return sms.flowSmsApprove(actor, input);
     case "flows.done": return flows.done(actor, input);
     case "flows.draft": return flows.draft(actor, input);
     case "forms.page": return forms.page(actor, input);
@@ -109,7 +112,7 @@ export async function POST(request:Request) {
         if (results.some(result => result.status === "rejected")) throw new Error("Campaign worker failed");
       });
     }
-    if (command.operation === "sms.approve") after(runSmsQueue);
+    if (command.operation === "sms.approve" || command.operation === "flowSmsApprove") after(runSmsQueue);
     if (command.operation === "campaign.approve" || (command.operation === "campaign.control" && command.input.action === "resume")) {
       after(runNewsletterQueue);
     }

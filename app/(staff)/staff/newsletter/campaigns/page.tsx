@@ -8,9 +8,10 @@ import { staffPublicPath } from "@/lib/staff-host";
 import { provider } from "@/lib/newsletter/provider";
 import { getNewsletterLocale, studioText } from "@/lib/newsletter/locale";
 
-export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ draft?: string | string[]; revision?: string | string[] }> }) {
+export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ draft?: string | string[]; revision?: string | string[]; report?: string | string[] }> }) {
   const actor = await requireNewsletterActor();
-  const { draft, revision } = await searchParams;
+  const { draft, revision, report } = await searchParams;
+  if (report !== undefined && (draft !== undefined || typeof report !== "string" || !z.uuid().safeParse(report).success)) notFound();
   if (draft !== undefined && (typeof draft !== "string" || !z.uuid().safeParse(draft).success)) notFound();
   const [selected, locale] = await Promise.all([draft ? getDraft(actor, draft) : null, getNewsletterLocale()]);
   if (draft && !selected) notFound();
@@ -27,7 +28,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         {copy.reviewLatest}
       </a>.
     </p>}
-    <NewsletterWorkspace key={actor.userId + (initialDraft?.id ?? "") + (initialDraft?.revision ?? "")} accountId={actor.userId}
-      page="campaigns" locale={locale} initialDraft={initialDraft} deliveryMode={provider.mode} />
+    <NewsletterWorkspace key={actor.userId + (report ?? initialDraft?.id ?? "") + (initialDraft?.revision ?? "")} accountId={actor.userId}
+      page="campaigns" locale={locale} initialReportId={report}
+      trackOpens={process.env.NEWSLETTER_TRACK_OPENS === "true"} trackClicks={process.env.NEWSLETTER_TRACK_CLICKS === "true"} initialDraft={initialDraft} deliveryMode={provider.mode} />
   </NewsletterNavigation>;
 }

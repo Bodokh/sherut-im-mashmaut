@@ -4,9 +4,9 @@ The staff application supplies Clerk identity, organization permissions, brand a
 
 ## Installing a Studio release
 
-Run `npm run newsletter:sync -- --release 0.8.3` from Sherut, substituting the desired version. The GitHub CLI needs read access to [Studio releases](https://github.com/Bodokh/newsletter-studio/releases). The command checks the archive against the release’s `SHA256SUMS`, verifies its package name and version, then installs it under a filename containing the version and a digest prefix. Review the [local checks](#local-checks) and commit the updated `vendor` archive, `package.json` and `package-lock.json` together. CI and deployment use `npm ci` without GitHub credentials or a Studio checkout.
+For a published release, run `npm run newsletter:sync -- --release 0.9.0` from Sherut, substituting the desired version. For an unpublished build, use the local source instructions below. The GitHub CLI needs read access to [Studio releases](https://github.com/Bodokh/newsletter-studio/releases). The command checks the archive against the release’s `SHA256SUMS`, verifies its package name and version, then installs it under a filename containing the version and a digest prefix. Review the [local checks](#local-checks) and commit the updated `vendor` archive, `package.json` and `package-lock.json` together. CI and deployment use `npm ci` without GitHub credentials or a Studio checkout.
 
-For package development, place the newsletter-studio repository next to this checkout, run `npm ci` in it, then run `npm run newsletter:sync` in Sherut. An alternate source directory can be passed after `--`.
+For package development, place the newsletter-studio repository next to this checkout, run `npm ci` in it, then run `npm run newsletter:sync` in Sherut. For an alternate checkout, run `npm run newsletter:sync -- /absolute/path/to/newsletter-studio`. Restart the development server after changing the package.
 
 Use the host migration runner for migrations 019 through 026, which include the package tables and preserve previous drafts. Version 0.3.0 adds a partial index for matching early receipts to in-flight sends in migration 026 (package migration 008). Apply the host copy once through the host ledger.
 
@@ -32,7 +32,7 @@ Release 0.4.1 moves the MCP server into the staff host and adds paged lists. Ins
 
 Apply migrations 030–036 and 038–041 together before serving the updated package. Version 037 is intentionally skipped. Use a new, later number for any future migration. Migration 038 is the Staff communications grant. Every existing email-only grant keeps its previous scope. A CEO can separately authorize directory access and paid channels. Only a CEO may change budgets and refresh mentoring audiences. Previous opt-outs survive a refresh. Mentoring lists contain uniquely matched active participants with an existing subscription and must be refreshed when stages change.
 
-Open **Studio tools** in the Staff newsletter navigation. On a phone, use the section selector. Projects combine one email segment selection with one SMS list selection. A fallback excludes every contact who has an email on file, including email opt-outs. Projects are reviewed and approved together. The calendar includes stand-alone email and SMS schedules. A/B email tests compare two subjects, with no automatic winner or resend.
+Open **Studio tools** in the Staff newsletter navigation. On a phone, use the section selector. Projects combine one email segment selection with one SMS list selection. A fallback excludes every contact who has an email on file, including email opt-outs. Projects are reviewed and approved together. The calendar includes stand-alone email and SMS schedules. Version 0.8 split email audiences evenly between two subjects. For the optional automatic follow-up in 0.9, see [Email experiments](#email-experiments).
 
 **Limits and alerts** shows overdue, failed, paused and uncertain email and SMS deliveries. Alerts are in-app. Set the monthly SMS budget and frequency and duplicate windows deliberately. They default to unset. A zero budget freezes new SMS dispatch. Historical emails lack duplicate content hashes. The estimates use the per-segment tariff and Jerusalem calendar months. Review the provider invoice for actual charges.
 
@@ -40,11 +40,54 @@ The minute worker also processes due workflows. Workflow tasks require review, a
 
 A form may collect signups, event registrations or donation referrals. Reconcile donations against the external payment receipt in Staff. Event and donation personalization remains optional. Signed-in Staff should verify event entries before using totals. No payment is taken in Studio. Keep the approved public domain available for published forms and tracked links. In Insights, use the browser print dialog to save a PDF. Opens are estimates and automated requests can count as clicks.
 
+## Studio 0.9.0
+
+Use the Staff copies of these migrations. The table is also a checklist for an upgrade from the previous release.
+
+| Staff file | Studio migration | Change to verify |
+| --- | --- | --- |
+| `042_newsletter_workflow_reviews.sql` | `021_workflow_reviews` | Open reviews with an existing approved email close automatically. Removing a list member ends waiting and open enrollments for that list. |
+| `043_newsletter_flow_sms.sql` | `022_flow_sms` | A workflow SMS references one enrollment and cannot also target lists or segments. |
+| `044_newsletter_experiments.sql` | `023_experiments` | A sample campaign can hold recipients until one decision is recorded. |
+| `045_newsletter_contact_engagement.sql` | `024_contact_engagement` | Profiles and dynamic rules share a rolling engagement calculation. |
+
+### Reviewed journeys
+
+Open **Studio tools → Automations** with CEO or communications access. Start a workflow on a new contact, a list join or provider acceptance of a previous workflow email. Save downstream steps before triggering the first email. New enrollment uses the saved definition. Editing a workflow leaves existing enrollments on their original version. A contact enters the same workflow once.
+
+- Set the delay in hours. An unconditional action needs no click branch. For a chained click check, the window runs from the upstream email acceptance to the original deadline. A click after the deadline does not count even when the worker runs late. A condition on another selected historical campaign checks that campaign’s history.
+- Choose a staff task, email draft, SMS or a branch that exits. Review the contact, language and channel permission. Resolve eligibility warnings against the actual contact record. Changing a language or granting permission merely to bypass a warning is unsafe.
+- **Email.** Prepare the draft, review the saved revision, check the one named recipient and approve. **SMS.** Review the number, rendered message, removal link, segment count and estimated price, then confirm the single send. Approval closes the review. Check delivery separately in the campaign report. Only manual tasks use **Mark done**.
+- Check workflow history for the version, branch and outcome. **Pause** holds waiting entries and stops enrollment. On resume, overdue entries can become ready immediately. **Cancel entry** ends a waiting or open enrollment. Review already approved campaigns separately before pausing a channel.
+
+### Email experiments
+
+Choose **Run an A/B test** on a regular email. Compare two subjects or select an unsent draft in the same language for different images, content or calls to action. Send test A and B to the signed-in reviewer and inspect both versions. A workflow draft is restricted to its contact.
+
+An even split sends each eligible recipient one version. For a sample, select a whole percentage from 1 to 99, a tracked click or open rate, and a wait from 1 to 168 hours. Check the proposed sample and the remaining count. **The separate approval for the remaining audience authorizes a later send without another prompt.** Pause the campaign before that deadline to stop the next stage. Cancellation prevents sending to the remaining recipients.
+
+The wait starts after sample processing finishes. The decision compares unique responders per accepted sample recipient, while the ordinary engagement dashboard uses delivered recipients. Each version needs at least 30 acceptances and at least five expected responses and nonresponses under the pooled rate. B must outperform A in a two-sided test with `p < 0.05`. Otherwise the remaining eligible recipients receive A. A fallback does not establish that A performed better. Read sample results separately from the remaining send. Automated opens and link scanners can skew both metrics.
+
+### Profiles and dynamic audiences
+
+Open a contact in **Contacts and lists**. Filter activity by channel, event or inclusive dates in Israel time. Open a linked email or SMS report to check aggregate performance. Each email shows the assigned subject. For SMS, the system retains the count and first and most recent click times. Intermediate click times are unavailable.
+
+The engagement score looks back 90 days and caps at 100. For each campaign, count one email open for 5 points, one email click for 20 and one SMS click for 20. Repeats and local simulations contribute nothing. A low score may reflect disabled tracking. In the segment builder, combine a minimum or upper bound with a recent SMS click criterion, then preview exclusions. A score never grants contact permission or overrides suppression.
+
+### Local acceptance before release
+
+Use a disposable database, development Clerk credentials, synthetic contacts and both local providers as described under [Local delivery and worker](#local-delivery-and-worker). Check these cases in Hebrew and English at desktop and phone widths.
+
+1. Add a new contact to a test list. Run the worker twice. Confirm one review, an explicit eligibility explanation for a language mismatch, and no outgoing message before approval. Rehearse single-recipient email and SMS on eligible fixtures. Confirm each review closes once and each local outbox contains one message.
+2. Enroll a second contact, pause, resume and remove the contact from the triggering list. Verify the original enrollment cannot send after rejoining. Check the workflow’s history and exit reason.
+3. Run an even split and check both subjects in the local outbox and the B recipient’s profile. Try a sample with a held audience. Verify separate authorization, pause and cancellation. The PostgreSQL suites exercise the decision deadline, including fallback and consent changes. Local simulation alone cannot prove provider tracking.
+4. With synthetic history, filter an SMS click, open its report and compare the contact’s score with a segment preview. Verify an email-only manager cannot open a profile or approve paid SMS. Test the MCP comparison under the reports grant and confirm that dropping the grant hides it.
+
 ## Release order
 
 1. **Prepare the build.** Run the [local checks](#local-checks) against the locked archive. Record the staff revision, package version and archive digest, previous working deployment and database recovery point. Rehearse the migration and rollback on an isolated database first.
 2. **Verify the target.** The runtime uses `MENTORING_DATABASE_URL`. The migration runner requires `MENTORING_DATABASE_URL_UNPOOLED` on the same branch and database, using the direct host. Compare `SELECT version FROM mentoring.schema_migrations ORDER BY version` with `db/mentoring/*.sql` on an existing installation. Review every pending file. The migration command has no dry-run option.
-3. **Migrate during the approved release window.** Run `npm run db:mentoring:migrate` once against the chosen target before starting the new application. The runner locks the migration process, checks applied file hashes and commits pending migrations together. Stop on any mismatch or failure and investigate. Verify the ledger includes `041_newsletter_pending_sms_receipts.sql`. Never edit an applied file or run the package migrations separately in Sherut.
+3. **Migrate during the approved release window.** Run `npm run db:mentoring:migrate` once against the chosen target before starting the new application. The runner locks the migration process, checks applied file hashes and commits pending migrations together. Stop on any mismatch or failure and investigate. Verify the ledger includes the four files through `045_newsletter_contact_engagement.sql` in the [upgrade checklist](#studio-090). Never edit an applied file or run the package migrations separately in Sherut.
 4. **Start with delivery disabled.** Use `NEWSLETTER_DELIVERY=disabled` and `NEWSLETTER_SMS_DELIVERY=disabled` while validating staff access, OAuth, the permanent webhook and the scheduler. Keep the worker and public subscription routes reachable. New signup requests return 503 in this mode. Existing preference and unsubscribe links should still work. Use matching production `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and issuer. Leave `STAFF_MCP_LOCAL_ORIGIN` unset. A Clerk dashboard account and a verified staff identity have separate permissions. Grant the intended user access in this environment.
 5. **Check before enabling Resend.** Run [provider checks](#verify-before-enabling-delivery) against the proposed Resend environment in a separate process. The validator expects `NEWSLETTER_DELIVERY=resend` and will reject the disabled configuration. Review existing scheduled and sending campaigns first. Enabling Resend allows the next tick to pick up **all due Resend campaigns**. Pause unrelated work before the seed test. Rebuild with the final settings and confirm the footer, operator inbox and signed receipts before approving a broader send.
 
@@ -72,7 +115,7 @@ After updating the client registration, refresh tool discovery and reauthorize f
 | --- | --- |
 | `newsletter:drafts` | `get_newsletter_template`, `list_newsletter_templates`, `list_newsletter_images`, `list_newsletter_drafts`, `get_newsletter_draft`, `create_newsletter_draft`, `update_newsletter_draft`, `duplicate_newsletter_draft` |
 | `newsletter:segments` | `search_newsletter_segments`, `count_newsletter_recipients` |
-| `newsletter:reports` | `list_newsletter_campaigns`, `get_newsletter_campaign_report` |
+| `newsletter:reports` | `list_newsletter_campaigns`, `get_newsletter_campaign_report`, `compare_newsletter_campaigns` |
 | `newsletter:sms:drafts` (CEO or communications manager) | `create_sms_draft` |
 | `newsletter:contact-lists` (CEO or communications manager) | `list_contact_lists`, `create_contact_list` |
 | Both communications scopes plus `newsletter:segments` | `estimate_campaign_project`, `propose_campaign_project` |
@@ -83,6 +126,8 @@ The two communications scopes require the base draft scope and an active CEO or 
 Use `create_sms_draft` with a name, language, message and fresh UUID as `idempotencyKey`. Retry an identical operation with the same key. The review URL opens the saved template in Staff. The user must choose recipients and review the personalized messages and cost before approval. List results show names and aggregate counts. Creating an existing list by name returns its ID without changing its members.
 
 For a combined proposal, save the email draft first. Supply its ID, revision and language, active email segment IDs, SMS list IDs, project name and SMS message to `estimate_campaign_project`. Choose `fallback` for SMS contacts without an email address or `both` to allow overlap. An optional ISO timestamp proposes a schedule. Call `propose_campaign_project` with the same input under `project` and a fresh UUID under `idempotencyKey`. The private link opens only for the author with current communications access. Staff must refresh the estimate and explicitly approve the project. A changed draft or deleted target requires a fresh proposal.
+
+With the reports grant, search either subject in `list_newsletter_campaigns` and inspect the variant totals in `get_newsletter_campaign_report`. Pass two distinct campaign IDs as `id` and `baselineId` to `compare_newsletter_campaigns`. Read the change in percentage points and the suggested follow-up. Missing tracking, simulations or incomplete campaigns can leave comparisons unavailable. These tools expose aggregate results and cannot approve a send.
 
 Use `get_campaign_insights` for 7, 30, 90 or 365 days of aggregate trends. It excludes contact rankings, geography and personalized samples. Conversion totals describe the period and do not establish which campaign caused a conversion.
 
@@ -110,11 +155,11 @@ Check delivery problems, complaints and opt-outs separately. Delayed messages ca
 
 ## Local delivery and worker
 
-Use synthetic addresses and a disposable database. Start the development server with `NEWSLETTER_DELIVERY=local`, `NEWSLETTER_PUBLIC_ORIGIN=http://localhost:3000` and a local `CRON_SECRET`. Use the same origin in the browser. The local provider writes JSON files under the OS temporary directory in `sherut-newsletter-outbox`. Each file contains the message and any private recipient links. The public footer includes signup when delivery is enabled. Rebuild prerendered pages after changing delivery settings.
+Use synthetic addresses and a disposable database. Start the development server with `NEWSLETTER_DELIVERY=local`, `NEWSLETTER_SMS_DELIVERY=local`, `NEWSLETTER_SMS_PRICE_PER_SEGMENT=0.02`, `NEWSLETTER_PUBLIC_ORIGIN=http://localhost:3000` and a local `CRON_SECRET`. Leave live provider credentials and hosted environment flags unset. Simulated SMS records go to `newsletter.sms_outbox`. Use the same origin in the browser. The local provider writes JSON files under the OS temporary directory in `sherut-newsletter-outbox`. Each file contains the message and any private recipient links. The public footer includes signup when delivery is enabled. Rebuild prerendered pages after changing delivery settings.
 
 Approval and resumption initiate a worker pass. For scheduled campaigns and retries, invoke `GET /api/internal/newsletter` every minute with the configured bearer secret. Local Next development requires a separate invocation. Each worker pass reconciles pending events and handles up to 100 jobs within a 90-second dispatch budget. The deployment schedule lives in vercel.json.
 
-Use the footer to subscribe, then open the local confirmation URL and confirm explicitly. Test preferences, opt-out and one-click unsubscribe. CSV imports require consent evidence for active recipients. Manually added contacts wait for a confirmed signup. Archived, suppressed and opted-out contacts are excluded at delivery.
+Use the footer to subscribe, then open the local confirmation URL and confirm explicitly. Test preferences, opt-out and one-click unsubscribe. CSV imports require consent evidence for active recipients. Saving a new contact manually records staff approval on the supplied channels. Public signup requires confirmation. Archived, suppressed and opted-out contacts are excluded at delivery.
 
 ## Provider settings
 
@@ -167,7 +212,9 @@ ORDER BY c.scheduled_at;
 
 Monitor HTTP 503 responses on the cron and webhook routes, the log messages `Newsletter worker failed` and `Newsletter dispatch requires review`, and paused campaigns in the dashboard. Logs contain aggregate counters. If the provider rejects the sender or reports exhausted quota, correct the account issue before a staff member resumes. For uncertain delivery, compare provider receipts and late webhook events before considering another issue. Keep the original draft and campaign IDs available.
 
-Pause affected campaigns in staff. To stop outgoing delivery across the installation, set `NEWSLETTER_DELIVERY=disabled` and roll out that configuration to all workers. Keep the webhook secret, sender settings and cron in place for reconciliation, and keep preference and unsubscribe links serving. Already accepted messages may still arrive. Rebuild static pages to update footer visibility. Preserve the database and host newsletter migrations when rolling back application code. Migration 023 tracks uncertain attempts, 024 reconciles older receipts, 025 indexes directory pages and 026 indexes active receipt lookups.
+Pause affected campaigns in staff. To stop both Studio channels, set `NEWSLETTER_DELIVERY=disabled` and `NEWSLETTER_SMS_DELIVERY=disabled` and roll out that configuration to all workers. These settings do not stop workflow enrollment or the independent mentoring reminder service. Keep the webhook secret, sender settings and cron in place for reconciliation, and keep preference and unsubscribe links serving. Already accepted messages may still arrive. Rebuild static pages to update footer visibility. Preserve the database and host newsletter migrations when rolling back application code. Migration 023 tracks uncertain attempts, 024 reconciles older receipts, 025 indexes directory pages and 026 indexes active receipt lookups.
+
+For 0.9, record all held experiments, workflow reviews and approved single-contact campaigns before rollback. A held sample remainder has no due recipient job until the worker records its decision. The queue query above can therefore show zero due while a decision is pending. Check `experiment_due_at` and `experiment_winner` on the campaign and inspect the scheduled worker. Do not change recipient timestamps or trigger a second campaign to release held rows. Older workers may misinterpret new action types, held audiences or SMS campaigns with empty list selections. Keep incompatible workers stopped and restore a compatible build before resuming.
 
 Roll back to a compatible build with delivery disabled. Verify the effective settings on the selected deployment, since an older build may carry its previous delivery configuration. If it lacks recipient controls or webhook processing, keep those routes on the working release and fix forward. Preserve consent, suppression and receipt history. Never reset recipient statuses to force a retry. Confirm that late events reconcile and existing opt-out links still work before re-enabling delivery. Resume paused campaigns individually after checking sender settings and the operator's current permissions.
 

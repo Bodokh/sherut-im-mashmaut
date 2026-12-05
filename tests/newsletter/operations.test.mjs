@@ -16,12 +16,12 @@ const fixture = "data:text/javascript," + encodeURIComponent(`
   export const ORGANIZATION_ID = "fixture-org";
   export const flows = {
     run: async (org) => { state.flowRuns.push(org); if (state.flowFailure) throw state.flowFailure; },
-    draft: record("flows.draft"),
+    draft: record("flows.draft"), exit: record("flows.exit"),
   };
   export const projects = { preview: record("projects.preview"), approve: record("projects.approve") };
   export const library = {}, limits = {}, forms = {}, insights = {}, mentoringAudiences = {}, proposals = {};
   export const contacts = { lists: record("contacts.lists"), importRows: record("contacts.importRows") };
-  export const sms = { preview: record("sms.preview"), approve: record("sms.approve") };
+  export const sms = { flowSmsPreview: record("flowSmsPreview"), flowSmsApprove: record("flowSmsApprove"), preview: record("sms.preview"), approve: record("sms.approve") };
   export const runNewsletterQueue = async () => {
     state.runs++;
     if (state.failure) throw state.failure;
@@ -241,4 +241,31 @@ test("workflow drafts and estimates never send, approvals defer only the reviewe
   await state.deferred[0]();
   assert.deepEqual([state.runs, state.smsRuns], [1, 1]);
   assert.deepEqual(state.flowRuns, []);
+});
+
+test("workflow exit and preview cannot dispatch, and paid approval remains bound to the signed-in reviewer", async () => {
+  const id = crypto.randomUUID();
+  for (const operation of ["flows.exit", "flowSmsPreview"]) {
+    assert.equal((await post(operation, { id })).status, 200);
+    assert.deepEqual(state.calls.at(-1), [operation, actor, { id }]);
+  }
+  const approval = { id, confirmed: true, fingerprint: "preview", key: crypto.randomUUID() };
+  assert.equal((await post("flowSmsApprove", approval, { "X-Mentoring-Account": "other" })).status, 401);
+  assert.equal((await post("flowSmsApprove", approval, { origin: "https://other.example.test" })).status, 403);
+  assert.equal(state.calls.length, 2);
+  assert.equal(state.deferred.length, 0);
+  assert.equal((await post("flowSmsApprove", approval)).status, 200);
+  assert.deepEqual(state.calls.at(-1), ["flowSmsApprove", actor, approval]);
+  assert.equal(state.deferred.length, 1);
+  await state.deferred[0]();
+  assert.deepEqual([state.runs, state.smsRuns], [0, 1]);
+});
+
+test("testing alternate content uses only the verified reviewer's email and never schedules a campaign", async () => {
+  state.identity = { userId: actor.userId, verifiedEmail: "editor@example.test" };
+  const input = { draftId: crypto.randomUUID(), revision: 1, variant: "B",
+    alternateDraft: { draftId: crypto.randomUUID(), revision: 3 }, key: crypto.randomUUID() };
+  assert.equal((await post("campaign.test", input)).status, 200);
+  assert.deepEqual(state.calls, [["test", actor, input, "editor@example.test"]]);
+  assert.equal(state.deferred.length, 0);
 });
