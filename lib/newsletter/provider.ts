@@ -22,6 +22,10 @@ function configuredProvider(): NewsletterProvider {
 }
 
 export const provider = configuredProvider();
+const confirmationKey = process.env.NEWSLETTER_CONFIRMATION_RESEND_API_KEY?.trim();
+const confirmationProvider = provider.mode === "resend" && confirmationKey
+  ? createResendProvider(confirmationKey)
+  : provider;
 
 export async function sendConfirmation(
   { email, language, token, subscriberId }: { email: string; language: "he" | "en"; token: string; subscriberId: string },
@@ -38,7 +42,7 @@ export async function sendConfirmation(
     language, category: he ? "עדכונים במייל" : "Email updates", title: subject,
     body: emailParagraph(instruction) + emailButton(confirmUrl, label) + emailParagraph(ignore),
   });
-  await provider.send({
+  await confirmationProvider.send({
     key: "newsletter-confirm/" + createHash("sha256").update(token).digest("hex"),
     tags: [{ name: "newsletter_confirmation", value: subscriberId }],
     from: process.env.NEWSLETTER_CONFIRMATION_FROM?.trim() || from,

@@ -10,7 +10,7 @@ import { newsletterResendKey } from "../../lib/newsletter/delivery-config.ts";
 // Every case imports a fresh host module. Never load credentials from .env.
 async function host(mode, env = {}) {
   for (const name of ["VERCEL", "VERCEL_ENV", "NEWSLETTER_DELIVERY", "NEWSLETTER_FROM", "NEWSLETTER_REPLY_TO",
-    "NEWSLETTER_RESEND_API_KEY","NEWSLETTER_RESEND_WEBHOOK_SECRET","CRON_SECRET","NEWSLETTER_CONFIRMATION_FROM"]) {
+    "NEWSLETTER_CONFIRMATION_RESEND_API_KEY","NEWSLETTER_RESEND_API_KEY","NEWSLETTER_RESEND_WEBHOOK_SECRET","CRON_SECRET","NEWSLETTER_CONFIRMATION_FROM"]) {
     delete process.env[name];
   }
   Object.assign(process.env, { NODE_ENV: "test", RESEND_API_KEY: "unused", NEWSLETTER_DELIVERY: mode, ...env });
@@ -39,12 +39,43 @@ test("live delivery requires explicit configuration and can reuse the project ke
   assert.equal((await host("resend", { ...live, VERCEL:"1", VERCEL_ENV:"production" })).provider.mode, "resend");
 });
 
+test("confirmations can use a domain-scoped key independently of campaigns", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    const message = JSON.parse(options.body);
+    requests.push([options.headers.Authorization, message.from]);
+    return Response.json({ id: randomUUID() });
+  });
+  const campaignFrom = "news@example.test";
+  const confirmationFrom = "news@confirm.example.test";
+  const live = {
+    NEWSLETTER_FROM: campaignFrom, NEWSLETTER_CONFIRMATION_FROM: confirmationFrom,
+    NEWSLETTER_REPLY_TO: "desk@example.test", NEWSLETTER_RESEND_API_KEY: "campaign-test",
+    NEWSLETTER_RESEND_WEBHOOK_SECRET: "whsec_" + Buffer.from(randomUUID()).toString("base64"), CRON_SECRET: randomUUID(),
+  };
+  const recipient = { email: "person@example.test", language: "en", token: "test", subscriberId: randomUUID() };
+  const url = "https://example.test/confirm?token=test";
+  const separate = await host("resend", { ...live, NEWSLETTER_CONFIRMATION_RESEND_API_KEY: " confirmation-test " });
+  await separate.sendConfirmation(recipient, url);
+  await separate.provider.send({ key: "test-campaign", from: campaignFrom, to: recipient.email,
+    subject: "Campaign", text: "Campaign", html: "<p>Campaign</p>" });
+  const shared = await host("resend", live);
+  await shared.sendConfirmation(recipient, url);
+  const disabled = await host("", { ...live, NEWSLETTER_CONFIRMATION_RESEND_API_KEY: "confirmation-test" });
+  await assert.rejects(disabled.sendConfirmation(recipient, url), { code: "delivery_disabled" });
+  assert.deepEqual(requests, [
+    ["Bearer confirmation-test", confirmationFrom], ["Bearer campaign-test", campaignFrom],
+    ["Bearer campaign-test", confirmationFrom],
+  ]);
+});
+
 test("local confirmation is bilingual and deduplicated by token", async (t) => {
   const name = "newsletter-confirm-" + randomUUID();
   const dir = join(tmpdir(), name);
   t.after(() => rm(dir, { recursive: true, force: true }));
   const sender = "Updates <news@updates.example.test>";
-  const { provider, sendConfirmation } = await host("local", { NEWSLETTER_OUTBOX_NAME:name, NEWSLETTER_FROM:sender });
+  const { provider, sendConfirmation } = await host("local", { NEWSLETTER_OUTBOX_NAME:name, NEWSLETTER_FROM:sender, NEWSLETTER_CONFIRMATION_RESEND_API_KEY:"unused-local-fixture" });
   const subscriberId = randomUUID();
   assert.equal(provider.mode, "local");
   for (const language of ["he", "en", "he"]) {
