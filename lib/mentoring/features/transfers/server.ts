@@ -367,8 +367,8 @@ async function respondParticipantTransfer(
     [newAssignmentId, actor.organizationId, participantId, targetMentor.id, requesterCoordinator.id, now, followupAnchorAt, assignmentVersion],
   );
   await client.query(
-    "UPDATE mentoring.participants SET version = version + 1, updated_at = clock_timestamp() WHERE organization_id = $1 AND id = $2",
-    [actor.organizationId, participantId],
+    "UPDATE mentoring.participants SET last_ceo_version = CASE WHEN $3::boolean THEN version + 1 ELSE last_ceo_version END, version = version + 1, updated_at = clock_timestamp() WHERE organization_id = $1 AND id = $2",
+    [actor.organizationId, participantId, actor.role === "ceo"],
   );
   await client.query(
     "UPDATE mentoring.outbox SET status = 'cancelled' WHERE organization_id = $1 AND participant_id = $2 AND status IN ('blocked','pending')",
@@ -426,7 +426,7 @@ async function respondParticipantTransfer(
 
 export async function handleTransferCommand(context: CommandContext, command: MentoringCommand): Promise<CommandResult | null> {
   if (!isTransferCommand(command)) return null;
-  if (!canCoordinatorManageTransfers(context.actor)) {
+  if (!canCoordinatorManageTransfers(context.actor, command)) {
     return context.failure("forbidden", "בקשות העברת שיוך מנוהלות בין רכזות בלבד.");
   }
   if ((await transferSchemaState(context.client)) !== "ready") {

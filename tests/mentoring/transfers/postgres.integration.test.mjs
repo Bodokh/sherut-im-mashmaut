@@ -535,4 +535,35 @@ test("real PostgreSQL mentee initial assignments, coordinator transfer requests,
     assert.equal(remainingTransfers, 0);
     assert.equal(remainingEmails, 0);
   });
+
+  await t.test("an appointed coordinator may still answer transfer requests for her own team only", async () => {
+    const request = async (owner, mentor) => {
+      const participantId = await createUnassigned(ceo, "בקשת העברה לראש תחום");
+      accepted(await run(ceo, {
+        type: "assign_participant", operationId: randomUUID(), participantId, expectedVersion: 1,
+        mentorId: mentor.id, coordinatorId: owner.id,
+      }));
+      const transferRequestId = randomUUID();
+      accepted(await run(coordinatorB, {
+        type: "request_participant_transfer", operationId: transferRequestId, participantId, targetMentorId: mentorB1.id,
+      }));
+      return { type: "respond_participant_transfer", operationId: randomUUID(), transferRequestId, decision: "approved" };
+    };
+    const beforePromotion = await request(coordinatorA, mentorA1);
+    for (const [member, department] of [[coordinatorA, "national"], [mentorA1, "military"]]) {
+      accepted(await run(ceo, {
+        type: "set_department_head", operationId: randomUUID(), department, staffId: member.id,
+        expectedVersion: 1, expectedHolderId: null, expectedHolderVersion: null,
+      }));
+    }
+    const afterPromotion = await request(coordinatorA, mentorA2);
+    const anotherTeam = await request(coordinatorC, mentorC1);
+    denied(await run(mentorA1, beforePromotion), "forbidden");
+    denied(await run(ceo, beforePromotion), "forbidden");
+    denied(await run(coordinatorA, anotherTeam), "forbidden");
+    const decision = accepted(await run(coordinatorA, beforePromotion));
+    const { participant } = await participantState(decision.participantId);
+    assert.equal(participant.last_ceo_version, participant.version);
+    accepted(await run(coordinatorA, { ...afterPromotion, decision: "rejected" }));
+  });
 });

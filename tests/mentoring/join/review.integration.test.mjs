@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import test from "node:test";
+import "../server/typescript-loader.mjs";
+
+test("only management can review pending requests and each approval creates exactly one card", {
+  skip: process.env.MENTORING_INTEGRATION_TESTS !== "1",
+}, async (t) => {
+  assert.notEqual(process.env.NODE_ENV, "production");
+  const url = new URL(process.env.MENTORING_DATABASE_URL);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return t.skip("Needs a disposable local database.");
+  const { ORGANIZATION_ID: org, getDatabasePool } = await import("../../../lib/mentoring/server/db.ts");
+  const { executeCommand } = await import("../../../lib/mentoring/server/commands.ts");
+  const { listJoinRequests } = await import("../../../lib/mentoring/features/join/review.ts");
+  const { submitJoinRequest } = await import("../../../lib/mentoring/features/join/server.ts");
+  const { getWorkspace } = await import("../../../lib/mentoring/server/repository.ts");
+  const pool = getDatabasePool();
+  assert.equal((await pool.query("SELECT 1 FROM mentoring.participants UNION ALL SELECT 1 FROM mentoring.join_requests LIMIT 1")).rowCount, 0, "requires empty development database");
+  const [ceo, coordinator, mentor] = [randomUUID(), randomUUID(), randomUUID()];
+  const ids = [ceo, coordinator, mentor];
+  const fields = { displayName: "בדיקת הצטרפות", phone: "+14155552671", serviceType: "military", serviceStage: "before", servicePlace: "מקום", serviceRole: "תפקיד" };
+  const source = randomUUID();
+  const cards = [];
+  t.after(async () => {
+    await pool.query("DELETE FROM mentoring.join_request_limits WHERE source_hash=$1", [createHash("sha256").update(source).digest("hex")]);
+    await pool.query("DELETE FROM mentoring.join_requests WHERE organization_id=$1 AND phone=$2", [org, fields.phone]);
+    await pool.query("DELETE FROM mentoring.audit WHERE actor_id=ANY($1::uuid[])", [ids]);
+    await pool.query("DELETE FROM mentoring.participants WHERE created_by=ANY($1::uuid[])", [ids]);
+    await pool.query("DELETE FROM mentoring.resource_ids WHERE id=ANY($1::uuid[])", [cards]);
+    await pool.query("DELETE FROM mentoring.operations WHERE actor_id=ANY($1::uuid[])", [ids]);
+    await pool.query("DELETE FROM mentoring.memberships WHERE id=ANY($1::uuid[])", [ids]);
+    await pool.end();
+  });
+  for (const [id, role] of [[ceo, "ceo"], [coordinator, "coordinator"], [mentor, "mentor"]]) {
+    await pool.query("INSERT INTO mentoring.memberships(id, organization_id, auth_user_id, display_name, role) VALUES($1,$2,$3,$4,$5)", [id, org, id, role, role]);
+  }
+  const list = async (id) => (await listJoinRequests(id, null, true, 0)).requests;
+  const review = (id, command) => executeCommand(id, null, command, true);
+  await submitJoinRequest(fields, source);
+  assert.deepEqual(await listJoinRequests(coordinator, null, true, null), { total: 1, requests: [] });
+  assert.deepEqual(await listJoinRequests(coordinator, null, true, 1), { total: 1, requests: [] });
+  const pending = await list(coordinator);
+  assert.equal(pending.length, 1);
+  const [{ id: requestId, createdAt, ...details }] = pending;
+  assert.equal(typeof createdAt, "string");
+  assert.ok(Date.parse(createdAt));
+  assert.deepEqual(details, fields);
+  assert.deepEqual(await list(ceo), pending);
+  await assert.rejects(list(mentor), { code: "forbidden" });
+  await assert.rejects(list(randomUUID()), { code: "not_staff" });
+  assert.equal(JSON.stringify(await getWorkspace(coordinator, null, true)).includes(fields.phone), false);
+  const command = { type: "review_join_request", decision: "approve", operationId: randomUUID(), requestId };
+  assert.equal((await review(mentor, command)).error.code, "forbidden");
+  assert.equal((await review(ceo, { ...command, fields })).error.code, "validation");
+  const other = { ...command, operationId: randomUUID() };
+  cards.push(command.operationId, other.operationId);
+  const results = await Promise.all([review(coordinator, command), review(ceo, other)]);
+  assert.equal(results.filter((r) => r.ok).length, 1);
+  assert.equal(results.find((r) => !r.ok).error.code, "conflict");
+  const index = results.findIndex((result) => result.ok);
+  const actor = [coordinator, ceo][index];
+  const accepted = results[index];
+  assert.equal(accepted.joinRequestId, requestId);
+  assert.equal(accepted.participantId, accepted.operationId);
+  assert.equal((await review(actor, [command, other][index])).replayed, true);
+  assert.deepEqual(await list(ceo), []);
+  const [card] = (await getWorkspace(actor, null, true)).participants;
+  assert.equal(card.assignment, null);
+  assert.equal(card.participant.createdBy, actor);
+  for (const [key, value] of Object.entries(fields)) assert.equal(card.participant[key], value);
+  await submitJoinRequest(fields, source);
+  const [repeat] = await list(ceo);
+  const duplicate = { ...command, operationId: randomUUID(), requestId: repeat.id };
+  const blocked = await review(coordinator, duplicate);
+  assert.equal(blocked.error.code, "conflict");
+  assert.equal(blocked.error.field, "duplicatePhone");
+  assert.equal((await list(coordinator)).length, 1);
+  const dismiss = { ...duplicate, operationId: randomUUID(), decision: "dismiss" };
+  const dismissed = await review(ceo, dismiss);
+  assert.equal(dismissed.ok, true);
+  assert.equal(dismissed.joinRequestId, repeat.id);
+  assert.equal(dismissed.participantId, undefined);
+  assert.deepEqual(await list(coordinator), []);
+  assert.equal((await getWorkspace(ceo, null, true)).participants.length, 1);
+  const decisions = await pool.query("SELECT details FROM mentoring.audit WHERE actor_id=ANY($1::uuid[]) AND action='review_join_request'", [ids]);
+  assert.equal(decisions.rowCount, 2);
+  assert.equal(JSON.stringify(decisions.rows).includes(fields.phone), false);
+});

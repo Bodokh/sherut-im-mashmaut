@@ -327,6 +327,33 @@ test("durable reminder claims honor current contact/account scope and retain tru
     await pause(outside); await pause(invalid); await pause(valid);
   });
 
+  await t.test("a department head can evaluate and claim outside their team until replaced", async () => {
+    const candidate = await member("mentor");
+    const head = staffFromRow((await database.query(`UPDATE mentoring.memberships
+      SET auth_user_id=$2, department_head='military', version=version+1 WHERE id=$1 RETURNING *`, [candidate.id, randomUUID()])).rows[0]);
+    const id = await fixture();
+    const scan = await transaction((client) => evaluateReminders(client, head, now));
+    assert.ok(scan.scanned > 0);
+    assert.equal(await job(id, head.id), undefined, "Executive access alone must not subscribe a head to reminder SMS");
+    const queued = await job(id);
+    const claim = await transaction((client) => claimReminder(client, head, queued.id, now, accepted));
+    assert.ok(claim);
+    await transaction((client) => recordReminderResult(client, claim, { state: "provider_accepted", providerReference: "head-claim" }, now));
+    const dispatch = () => runDispatcher({ actor: head, transaction, now: () => now, transport: accepted, limit: 1 });
+    const reconcile = () => reconcileReminder({ actor: head, jobId: queued.id, transaction, now: () => now,
+      transport: { ...accepted, async reconcile() { return { state: "provider_accepted", providerReference: "head-claim" }; } } });
+    assert.equal((await dispatch()).claimed, 1);
+    assert.equal(await reconcile(), true);
+    const pending = (await database.query("SELECT id FROM mentoring.reminder_jobs WHERE organization_id=$1 AND participant_id=$2 AND state='pending' AND scheduled_at<=$3 LIMIT 1", [organizationId, id, now])).rows[0];
+    assert.ok(pending);
+    await database.query("UPDATE mentoring.memberships SET department_head=NULL,version=version+1 WHERE id=$1", [head.id]);
+    await assert.rejects(transaction((client) => evaluateReminders(client, head, now)), { code: "forbidden" });
+    assert.equal(await transaction((client) => claimReminder(client, head, pending.id, now, accepted)), null);
+    assert.equal((await dispatch()).blocked, true);
+    assert.equal(await reconcile(), false);
+    await pause(id);
+  });
+
   await t.test("bounded completed history never hides unresolved reminders from the offline snapshot", async () => {
     const id = await fixture();
     const queued = await job(id);

@@ -91,7 +91,7 @@ export async function NewsletterNavigation({ current, locale, userId, tools, chi
     </div>
   );
   return (
-    <NewsletterFrame communicationsAllowed={canManage} userId={userId} member={member && { displayName: member.displayName, role: member.role }} toolbar={toolbar}>
+    <NewsletterFrame communicationsAllowed={canManage} userId={userId} member={member && { displayName: member.displayName, role: member.role, departmentHead: member.departmentHead }} toolbar={toolbar}>
       <StudioSurface data-studio-theme="imashmaut" className={member ? theme.studio + " " + theme.embedded : theme.studio}>
         {content}
       </StudioSurface>

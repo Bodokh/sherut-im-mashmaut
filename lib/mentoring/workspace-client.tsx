@@ -8,8 +8,12 @@ import { isMentoringOfflineAccessPrepared, isOfflineDraftAccessCurrent, offlineD
 
 type WorkspaceError = { readonly message: string; readonly code?: string };
 type Connection = "online" | "offline" | "syncing" | "conflict";
-type OnlineCommand = Extract<MentoringCommand, { type: "send_staff_sms" | "permanently_delete_participant" | "save_tracking_card" | "record_tracking_report" | "request_participant_transfer" | "respond_participant_transfer" }>;
-const isOnlineCommand = (command: MentoringCommand): command is OnlineCommand => command.type === "send_staff_sms" || command.type === "permanently_delete_participant" || command.type === "save_tracking_card" || command.type === "record_tracking_report" || command.type === "request_participant_transfer" || command.type === "respond_participant_transfer";
+const onlineCommandTypes = [
+  "send_staff_sms", "permanently_delete_participant", "save_tracking_card", "record_tracking_report",
+  "request_participant_transfer", "respond_participant_transfer", "set_department_head", "review_join_request",
+] as const satisfies readonly MentoringCommand["type"][];
+type OnlineCommand = Extract<MentoringCommand, { type: typeof onlineCommandTypes[number] }>;
+const isOnlineCommand = (command: MentoringCommand): command is OnlineCommand => onlineCommandTypes.some((type) => command.type === type);
 const isTrackingCommand = (command: OnlineCommand): command is Extract<OnlineCommand, { type: "save_tracking_card" | "record_tracking_report" }> => command.type === "save_tracking_card" || command.type === "record_tracking_report";
 const isTransferOnlineCommand = (command: OnlineCommand): command is Extract<OnlineCommand, { type: "request_participant_transfer" | "respond_participant_transfer" }> => command.type === "request_participant_transfer" || command.type === "respond_participant_transfer";
 interface WorkspaceState {
@@ -385,12 +389,17 @@ class WorkspaceController {
     const intent = structuredClone(command);
     const task = this.submitTask.catch(() => undefined).then(async (): Promise<CommandResult> => {
       const scope = this.scope;
-      if (!scope || !submittedScope || scope.accountId !== accountId || scope.key !== submittedScope.key || !this.isCurrent(submittedEpoch) || !this.auth.loaded || this.auth.userId !== scope.accountId || this.authorizedEpoch !== submittedEpoch) return failure("not_authenticated", "החשבון השתנה או נדרש אימות מחדש. יש לפתוח מחדש את מסך ההודעות עם חיבור.");
-      const actorRole = this.state.snapshot?.actor.role;
-      if (!this.state.snapshot?.actor.active || !(actorRole === "ceo" || (isTrackingCommand(intent) && actorRole === "coordinator") || (isTransferOnlineCommand(intent) && actorRole === "coordinator"))) {
-        return failure("forbidden", isTransferOnlineCommand(intent) ? "בקשות העברת שיוך מנוהלות בין רכזות בלבד." : isTrackingCommand(intent) ? "כרטיסי המעקב זמינים למנכ״ל ולרכזות בלבד." : "הפעולה זמינה להנהלה בלבד.");
+      if (!scope || !submittedScope || scope.accountId !== accountId || scope.key !== submittedScope.key || !this.isCurrent(submittedEpoch) || !this.auth.loaded || this.auth.userId !== scope.accountId || this.authorizedEpoch !== submittedEpoch) return failure("not_authenticated", "החשבון השתנה או נדרש אימות מחדש. יש לפתוח מחדש את המסך עם חיבור לאינטרנט.");
+      const actor = this.state.snapshot?.actor;
+      if (intent.type === "set_department_head" && actor?.departmentHead) {
+        return failure("forbidden", "רק המנכ״ל רשאי לשנות מינוי של ראש תחום.");
+      }
+      const coordinatorAction = isTrackingCommand(intent) || isTransferOnlineCommand(intent) || intent.type === "review_join_request";
+      if (!actor?.active || !(actor.role === "ceo" || (coordinatorAction && actor.role === "coordinator"))) {
+        return failure("forbidden", coordinatorAction ? "הפעולה זמינה להנהלה ולרכזות בלבד." : "הפעולה זמינה להנהלה בלבד.");
       }
       if (!this.reachable || (typeof navigator !== "undefined" && !navigator.onLine)) {
+        if (intent.type === "set_department_head" || intent.type === "review_join_request") return failure("unavailable", "נדרש חיבור לאינטרנט. הבקשה לא נשמרה לביצוע מאוחר.");
         return failure("unavailable", intent.type === "permanently_delete_participant" ? "מחיקה לצמיתות מחייבת חיבור פעיל. הבקשה לא נשמרה לביצוע מאוחר." : isTransferOnlineCommand(intent) ? "ניהול בקשות העברת שיוך מחייב חיבור פעיל. הבקשה לא נשמרה לביצוע מאוחר." : isTrackingCommand(intent) ? "עדכון כרטיס מעקב מחייב חיבור פעיל. הבקשה לא נשמרה לביצוע מאוחר." : "נדרש חיבור לשליחת הודעה. ההודעה לא נשמרה לשליחה מאוחרת.");
       }
       if (intent.type === "permanently_delete_participant") {
@@ -399,10 +408,10 @@ class WorkspaceController {
         if (!this.isCurrent(submittedEpoch) || this.scope?.key !== scope.key) return failure("not_authenticated", "החשבון השתנה. יש לפתוח מחדש את הכרטיס.");
       }
       try {
-        // Manual messages never enter the offline queue, even after a lost response.
+        // Online commands never enter the offline queue, even after a lost response.
         const response = await fetch("/api/mentoring/commands", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", Accept: "application/json", "X-Mentoring-Account": scope.accountId }, body: JSON.stringify(intent) });
         const payload: unknown = await response.json().catch(() => null);
-        if (!this.isCurrent(submittedEpoch) || this.scope?.key !== scope.key) return failure("not_authenticated", "החשבון השתנה לפני שהתקבלה תשובה. יש לבדוק את היסטוריית ההודעות בחשבון המקורי.");
+        if (!this.isCurrent(submittedEpoch) || this.scope?.key !== scope.key) return failure("not_authenticated", "החשבון השתנה לפני שהתקבלה תשובה. יש לבדוק את מצב הפעולה בחשבון המקורי.");
         const responseFailure = parseFailure(payload);
         if (response.status === 401 || response.status === 403 || (responseFailure && (responseFailure.error.code === "not_authenticated" || responseFailure.error.code === "not_staff"))) {
           const result = responseFailure ?? failure("not_authenticated", "תוקף הכניסה או ההרשאות השתנה. יש להיכנס מחדש.");
@@ -411,6 +420,9 @@ class WorkspaceController {
         }
         if (response.status < 500 && response.status !== 408 && response.status !== 429 && responseFailure) return responseFailure;
         const matchingResult = payload && typeof payload === "object" && (intent.type === "send_staff_sms" ? "staffSmsBatchId" in payload && payload.staffSmsBatchId === intent.operationId
+          : intent.type === "set_department_head" ? "staffId" in payload && payload.staffId === (intent.staffId ?? intent.expectedHolderId)
+          : intent.type === "review_join_request" ? "joinRequestId" in payload && payload.joinRequestId === intent.requestId
+            && (intent.decision === "approve" ? "participantId" in payload && payload.participantId === intent.operationId : !("participantId" in payload))
           : isTrackingCommand(intent) ? (intent.subject.kind === "mentor" ? "staffId" in payload && payload.staffId === intent.subject.staffId : "participantId" in payload && payload.participantId === intent.subject.participantId)
           : isTransferOnlineCommand(intent) ? "transferRequestId" in payload && payload.transferRequestId === (intent.type === "request_participant_transfer" ? intent.operationId : intent.transferRequestId)
           : "participantId" in payload && payload.participantId === intent.participantId);
@@ -437,8 +449,9 @@ class WorkspaceController {
           return payload as CommandResult;
         }
       } catch {
-        if (!this.isCurrent(submittedEpoch) || this.scope?.key !== scope.key) return failure("not_authenticated", "החשבון השתנה לפני שהתקבלה תשובה. יש לבדוק את היסטוריית ההודעות בחשבון המקורי.");
+        if (!this.isCurrent(submittedEpoch) || this.scope?.key !== scope.key) return failure("not_authenticated", "החשבון השתנה לפני שהתקבלה תשובה. יש לבדוק את מצב הפעולה בחשבון המקורי.");
       }
+      if (intent.type === "set_department_head" || intent.type === "review_join_request") return failure("unavailable", "לא התקבל אישור. ייתכן שהפעולה בוצעה. יש לרענן את הרשימה ולבדוק לפני ניסיון נוסף.");
       return failure("unavailable", "לא התקבל אישור לבקשה. ייתכן שהיא כבר התקבלה; יש לבדוק את היסטוריית ההודעות או לבדוק שוב את אותה בקשה. לא יתבצע ניסיון חוזר אוטומטי.");
     });
     this.submitTask = task;

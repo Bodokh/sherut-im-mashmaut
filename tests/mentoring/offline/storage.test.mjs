@@ -38,6 +38,49 @@ test("manual staff SMS cannot enter a local queue even for a CEO", async () => {
   assert.equal(await store.unsyncedCount(), 0);
 });
 
+test("department appointments and application decisions never enter the local queue", async () => {
+  const { store, scope } = await setup(fixture("executive", "ceo"));
+  const commands = [
+    { type: "set_department_head", department: "national", expectedHolderId: null, expectedHolderVersion: null, staffId: crypto.randomUUID(), expectedVersion: 1 },
+    { type: "review_join_request", requestId: crypto.randomUUID(), decision: "approve" },
+    { type: "review_join_request", requestId: crypto.randomUUID(), decision: "dismiss" },
+  ];
+  for (const command of commands) {
+    await assert.rejects(store.enqueue(scope, { ...command, operationId: crypto.randomUUID() }), { code: "invalid_command" });
+  }
+  assert.deepEqual(await store.operations(scope), []);
+});
+
+test("an executive cannot queue staff edits, grants or invitations targeting protected accounts", async () => {
+  const data = fixture("head", "ceo");
+  data.actor.departmentHead = "military";
+  const executive = { ...data.actor, departmentHead: null, email: "owner@example.test" };
+  data.staff.push({ ...executive, id: "ceo" }, { ...executive, id: "peer", role: "mentor", departmentHead: "national" });
+  data.staff.push({ ...executive, id: "ordinary", role: "mentor" });
+  const { store, scope } = await setup(data);
+  const commands = [
+    { type: "update_staff", expectedVersion: 1, fields: { displayName: "שינוי" } },
+    { type: "set_staff_active", expectedVersion: 1, active: false },
+    { type: "set_access_grant", participantId: "participant_1", expectedVersion: 1, expectedGrantVersion: null, actions: ["view"], reason: "בדיקה", expiresAt: null },
+    { type: "resend_staff_invite", expectedVersion: 1 },
+  ];
+  for (const staffId of [data.actor.id, "ceo", "peer", "unknown"]) {
+    for (const command of commands) {
+      await assert.rejects(store.enqueue(scope, { ...command, operationId: crypto.randomUUID(), staffId }), { code: "invalid_command" });
+    }
+  }
+  assert.deepEqual(await store.operations(scope), []);
+  const allowed = await store.enqueue(scope, { ...commands[2], operationId: crypto.randomUUID(), staffId: "ordinary" });
+  assert.equal(allowed.status, "pending");
+  // A freshly appointed peer must also block the previous offline intent on reconnect.
+  const next = structuredClone(data);
+  next.staff.find((member) => member.id === "peer").departmentHead = null;
+  next.staff.find((member) => member.id === "ordinary").departmentHead = "national";
+  await store.saveSnapshot(next, scope.accountId);
+  assert.deepEqual(await store.operations(scope), []);
+  assert.equal((await store.recoveryMetadata(scope))[0].pendingCount, 1);
+});
+
 test("permanent deletion never enters an offline queue", async () => {
   const { store, scope } = await setup(fixture("purge-admin", "ceo"));
   await assert.rejects(store.enqueue(scope, { type: "permanently_delete_participant", operationId: crypto.randomUUID(), participantId: "participant_1", expectedVersion: 1, reason: "מחיקה", confirmationName: "חניכת בדיקה" }), { code: "invalid_command" });

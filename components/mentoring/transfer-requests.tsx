@@ -46,7 +46,7 @@ import {
 } from "@/components/staff/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/staff/ui/tabs";
 import { Textarea } from "@/components/staff/ui/textarea";
-import type { TransferRequestDecision, TransferRequestView } from "@/lib/mentoring/features/transfers/contracts";
+import { canRespondToTransfer, type TransferRequestDecision, type TransferRequestView } from "@/lib/mentoring/features/transfers/contracts";
 import { useWorkspace } from "@/lib/mentoring/workspace-client";
 import { staffPublicPath } from "@/lib/staff-host";
 import { InlineError, PageHeading, SectionEmpty, serviceNames, useCommandIntent } from "./common";
@@ -71,8 +71,8 @@ function TransferStatusBadge({ status }: { status: TransferRequestView["status"]
 
 export function IncomingTransferAlertBanner() {
   const { snapshot } = useWorkspace();
-  if (!snapshot || snapshot.actor.role !== "coordinator") return null;
-  const count = pendingIncomingTransferCount(snapshot.actor, snapshot.transferRequests);
+  if (!snapshot || !canRespondToTransfer(snapshot.actor)) return null;
+  const count = pendingIncomingTransferCount(snapshot.actor, snapshot.transferRequests?.filter((request) => request.currentCoordinatorId === snapshot.actor.id));
   if (count === 0) return null;
 
   return (
@@ -497,7 +497,7 @@ function TransferRequestCard({
   const targetMentorName = staffById.get(request.targetMentorId) ?? "חונכת";
   const canOpenParticipant = snapshot.participants.some((view) => view.participant.id === request.participantId);
   const canRespond =
-    snapshot.actor.role === "coordinator"
+    canRespondToTransfer(snapshot.actor)
     && request.status === "pending"
     && request.currentCoordinatorId === snapshot.actor.id;
 
@@ -683,7 +683,7 @@ export function TransfersView() {
       <>
         <PageHeading
           title="בקשות העברת שיוך"
-          description="מעקב הנהלה אחר בקשות העברת חניכות בין רכזות. כמנכ״ל, באפשרותך גם לשנות שיוך ישירות מתוך כרטיס החניכה."
+          description="מעקב הנהלה אחר בקשות העברת חניכות בין רכזות. באפשרותך גם לשנות שיוך ישירות מתוך כרטיס החניכה."
         />
         {incoming.length === 0 ? (
           <SectionEmpty

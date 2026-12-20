@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { createHookRuntime } from "../../components/mentoring/test-hook-runtime.mjs";
+import { hasExecutiveAccess, isOrganizationCeo } from "../../lib/mentoring/domain/index.ts";
 
 function elements(tree) {
   if (!tree || typeof tree !== "object") return [];
@@ -44,6 +45,7 @@ function harness(t, initial = {}) {
   new Function("require", "module", "exports", compiled)((id) => {
     if (id === "next/link") return { default: "Link" };
     if (id === "@/lib/staff-host") return { staffPublicPath: path => path };
+    if (id === "@/lib/mentoring/domain") return { hasExecutiveAccess, isOrganizationCeo };
     if (id === "react") return react;
     if (id === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
     if (id.endsWith("/policy")) return { normalizeStaffMobile: normalize };
@@ -53,7 +55,7 @@ function harness(t, initial = {}) {
     };
     if (id === "./format") return { formatDateTime: (value) => value };
     if (id === "./common") return {
-      roleNames: { ceo: "מנכ״ל", coordinator: "רכז/ת", mentor: "חונך/ת" }, InlineError: "InlineError", readableError: (error) => error.message,
+      staffRoleLabel: member => member.departmentHead ?? member.role, InlineError: "InlineError", readableError: (error) => error.message,
       useCommandIntent() {
         const current = react.useRef(null);
         return { operationId(payload) { const signature = JSON.stringify(payload); if (current.current?.signature !== signature) current.current = { signature, operationId: crypto.randomUUID() }; return current.current.operationId; }, clear() { current.current = null; } };
@@ -102,11 +104,23 @@ function harness(t, initial = {}) {
   };
 }
 
-test("composer is available only to an active CEO", (t) => {
+test("composer is available only with an active executive role", (t) => {
   for (const fields of [{ role: "mentor" }, { role: "coordinator" }, { active: false }]) {
     const current = snapshot(); current.actor = { ...current.actor, ...fields };
     assert.equal(harness(t, { snapshot: current }).tree, null);
   }
+});
+
+test("muted department heads are unavailable for manual staff SMS despite a regular base role", async (t) => {
+  const current = snapshot();
+  current.actor.departmentHead = "military";
+  current.staff[1] = { ...current.staff[1], departmentHead: "national", smsMuted: true };
+  const view = harness(t, { snapshot: current });
+  assert.equal(view.find(item => item.props.href === "/staff/newsletter/sms"), undefined);
+  await view.fill();
+  await view.review();
+  await view.confirm();
+  assert.deepEqual(view.posts[0].recipients.map(recipient => recipient.staffId).sort(), ["a-shared", "ceo"]);
 });
 
 test("select all includes only available staff and review deduplicates shared phones before any send", async (t) => {

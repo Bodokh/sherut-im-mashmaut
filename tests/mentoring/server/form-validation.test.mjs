@@ -14,6 +14,7 @@ const commands = {
   create_staff: () => ({ operationId: id(), fields: { displayName: "שרה", email: "staff@example.org", phone: null, role: "mentor", coordinatorId: null } }),
   update_staff: () => ({ operationId: id(), staffId: id(), expectedVersion: 1, fields: { displayName: "שרה", phone: null, role: "mentor", coordinatorId: null } }),
   set_staff_active: () => ({ operationId: id(), staffId: id(), expectedVersion: 1, active: false }),
+  set_department_head: () => ({ operationId: id(), department: "national", expectedHolderId: id(), expectedHolderVersion: 1, staffId: id(), expectedVersion: 1 }),
   create_participant: () => ({ operationId: id(), fields: { displayName: "שרה", phone: null, serviceType: "national", servicePlace: "ירושלים", serviceRole: "הדרכה", profileNotes: "הערה" } }),
   update_participant: () => ({ ...common(), fields: { displayName: "שרה", phone: null, serviceType: "military", servicePlace: null, serviceRole: null, profileNotes: null } }),
   assign_participant: () => ({ ...common(), mentorId: id(), coordinatorId: null }),
@@ -105,6 +106,18 @@ test("all identity, version and boolean fields reject invalid primitive values",
     }
   }
   for (const type of ["create_staff", "update_staff"]) rejected(set(make(type), "fields.coordinatorId", "invalid"), "fields.coordinatorId");
+});
+
+test("appointments require a changed holder, matching ID/version pairs, and cannot be smuggled through staff edits", () => {
+  const change = make("set_department_head");
+  const remove = { ...change, staffId: null, expectedVersion: null };
+  const assign = { ...change, department: "military", expectedHolderId: null, expectedHolderVersion: null };
+  for (const valid of [remove, assign]) assert.equal(parseCommand(valid).ok, true);
+  for (const field of ["staffId", "expectedVersion", "expectedHolderId", "expectedHolderVersion"]) rejected(set(change, field, null));
+  rejected({ ...change, staffId: change.expectedHolderId });
+  rejected({ ...remove, expectedHolderId: null, expectedHolderVersion: null });
+  rejected({ ...change, department: "ceo" }, "department");
+  for (const type of ["create_staff", "update_staff"]) rejected(set(make(type), "fields.departmentHead", "military"));
 });
 
 test("staff and participant phone input is validated and canonicalized at every write boundary", () => {

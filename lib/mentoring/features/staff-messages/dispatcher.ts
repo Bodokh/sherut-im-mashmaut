@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
+import { hasExecutiveAccess } from "../../domain";
 import { withTransaction } from "../../server/db";
 import { iso, staffFromRow } from "../../server/repository";
 import { invokeReminderTransport } from "../reminders/dispatcher";
@@ -47,7 +48,7 @@ export async function claimStaffSms(client: PoolClient, organizationId: string, 
   const eligible = locked.has_manual_recipient
     || staff.some((member) => locked.recipient_staff_ids.includes(member.id) && eligibleStaffSmsPhone(member) === locked.destination)
     || participants.some((participant) => locked.recipient_participant_ids.includes(participant.id) && eligibleParticipantSmsPhone(participant) === locked.destination);
-  const reason = !sender?.active || sender.role !== "ceo" ? "sender_ineligible" : !eligible ? "recipient_ineligible" : null;
+  const reason = !sender?.active || !hasExecutiveAccess(sender) ? "sender_ineligible" : !eligible ? "recipient_ineligible" : null;
   const clock = await client.query("SELECT clock_timestamp() AS now");
   const claimNow = new Date(Math.max(Date.parse(now), Date.parse(iso(clock.rows[0].now)))).toISOString();
   if (reason) {

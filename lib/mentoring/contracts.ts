@@ -128,7 +128,16 @@ export type MentoringCommand = Operation & (
   | { readonly type: "create_staff"; readonly fields: NewStaffFields }
   | { readonly type: "resend_staff_invite"; readonly staffId: string; readonly expectedVersion: number }
   | { readonly type: "set_staff_active"; readonly staffId: string; readonly expectedVersion: number; readonly active: boolean }
+  | {
+      readonly type: "set_department_head";
+      readonly department: ServiceType;
+      readonly expectedHolderId: string | null;
+      readonly expectedHolderVersion: number | null;
+      readonly staffId: string | null;
+      readonly expectedVersion: number | null;
+    }
   | { readonly type: "create_participant"; readonly fields: ParticipantFields }
+  | { readonly type: "review_join_request"; readonly requestId: string; readonly decision: "approve" | "dismiss" }
   | { readonly type: "update_participant"; readonly participantId: string; readonly expectedVersion: number; readonly fields: ParticipantFields }
   | { readonly type: "assign_participant"; readonly participantId: string; readonly expectedVersion: number; readonly mentorId: string; readonly coordinatorId: string | null }
   | {
@@ -179,6 +188,7 @@ export interface CommandSuccess {
   readonly staffId?: string;
   readonly staffSmsBatchId?: string;
   readonly transferRequestId?: string;
+  readonly joinRequestId?: string;
   readonly reminderScan?: { readonly scanned: number; readonly planned: number; readonly nextCursor: string | null };
 }
 

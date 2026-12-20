@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import type { CommandResult, MentoringCommand, StaffProfile } from "../../contracts";
 import type { CommandContext } from "../../server/command-context";
 import { MentoringServerError, withTransaction } from "../../server/db";
-import { iso, loadParticipant, staffFromRow } from "../../server/repository";
+import { asMentoringActor, iso, loadParticipant, staffFromRow } from "../../server/repository";
 import { getOrganizationSettings } from "../oversight/server";
 import type { ReminderAttempt, ReminderJobView, ReminderReadiness, ReminderReason } from "./contracts";
 import { normalizeStaffMobile, planReminderOccurrences, selectReminderRecipients } from "./policy";
@@ -79,7 +79,7 @@ export interface ReminderEvaluation { readonly scanned: number; readonly planned
 /** A bounded page. CLI callers continue with nextCursor in a new transaction. */
 export async function evaluateReminders(client: PoolClient, actor: StaffProfile, now: string, afterParticipantId: string | null = null): Promise<ReminderEvaluation> {
   const identity = await client.query("SELECT * FROM mentoring.memberships WHERE organization_id=$1 AND id=$2 AND active=true", [actor.organizationId, actor.id]);
-  const current = identity.rows[0] ? staffFromRow(identity.rows[0]) : null;
+  const current = identity.rows[0] ? asMentoringActor(staffFromRow(identity.rows[0])) : null;
   if (!current || current.role === "mentor") throw new MentoringServerError("forbidden", "סריקת תזכורות זמינה להנהלה ולרכזים ולרכזות בלבד.");
   const rows = await client.query(`SELECT p.id FROM mentoring.participants p
     WHERE p.organization_id=$1 AND ($4::uuid IS NULL OR p.id>$4::uuid) AND

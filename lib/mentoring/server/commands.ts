@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { ApiFailure, CommandResult, CommandSuccess, MentoringCommand, ParticipantFields, ParticipantView, StaffProfile } from "../contracts";
-import { applyRecordedContact, canPerformParticipantAction, checkWritePreconditions, preserveCeoConflict, type ContactEntry } from "../domain";
+import { applyRecordedContact, canAppointDepartmentHead, canManageStaffAccount, canPerformParticipantAction, checkWritePreconditions, isOrganizationCeo, preserveCeoConflict, type ContactEntry } from "../domain";
 import type { CommandContext } from "./command-context";
 import { handleContactCommand, recordAppointmentHistory, recordManualColorHistory } from "../features/contacts/server";
 import { handleAuthorityCommand, isAuthorityCommand } from "../features/authority/server";
@@ -13,6 +13,7 @@ import { canCoordinatorManageTransfers, handleTransferCommand, isTransferCommand
 import { canReviewMonthlyScope } from "../features/oversight/selectors";
 import { handleReminderCommand, rebuildParticipantReminders } from "../features/reminders/server";
 import { createStaffSmsBatch } from "../features/staff-messages/server";
+import { canReviewJoinRequests, consumeJoinRequest } from "../features/join/review";
 import { canSendStaffInvite } from "../staff-invites";
 import { MentoringServerError, serverFailure, withTransaction } from "./db";
 import { iso, loadActorGrants, loadParticipant, ownsUnassignedParticipant, requireIdentity, staffFromRow } from "./repository";
@@ -51,19 +52,24 @@ const fieldColumns: Record<keyof ParticipantFields, string> = {
   displayName: "display_name", phone: "phone", serviceType: "service_type", serviceStage: "service_stage", servicePlace: "service_place", serviceRole: "service_role", profileNotes: "profile_notes",
 };
 
-async function createParticipant(client: PoolClient, actor: StaffProfile, command: Extract<MentoringCommand, { type: "create_participant" }>, now: string): Promise<CommandResult> {
+async function createParticipant(
+  client: PoolClient, actor: StaffProfile,
+  command: Extract<MentoringCommand, { type: "create_participant" | "review_join_request" }>,
+  fields: ParticipantFields, now: string,
+): Promise<CommandSuccess> {
   const id = command.operationId;
-  const fields = command.fields;
-  if (!await reserveResource(client, actor, id, "participant")) return failure("conflict", "מזהה הפעולה כבר משויך לרשומה אחרת. יש ליצור פעולה חדשה.");
+  if (!await reserveResource(client, actor, id, "participant")) throw new MentoringServerError("conflict", "מזהה הפעולה כבר משויך לרשומה אחרת. יש ליצור פעולה חדשה.");
   const inserted = await client.query("INSERT INTO mentoring.participants (id,organization_id,display_name,phone,service_type,service_stage,service_place,service_role,profile_notes,created_by,last_ceo_version,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,clock_timestamp(),clock_timestamp()) ON CONFLICT (id) DO NOTHING RETURNING id", [id, actor.organizationId, fields.displayName?.trim() || "חניכה ללא שם", fields.phone || null, fields.serviceType ?? null, fields.serviceStage ?? null, fields.servicePlace || null, fields.serviceRole || null, fields.profileNotes || null, actor.id, actor.role === "ceo" ? 1 : 0]);
-  if (inserted.rowCount !== 1) return failure("conflict", "מזהה החניכה כבר קיים. יש ליצור פעולה חדשה.");
+  if (inserted.rowCount !== 1) throw new MentoringServerError("conflict", "מזהה החניכה כבר קיים. יש ליצור פעולה חדשה.");
   if (actor.role === "mentor") {
     // The authenticated membership owns the new card. Never accept assignment
     // authority from a creation payload or an optimistic client projection.
     const coordinator = actor.coordinatorId ? await client.query("SELECT id FROM mentoring.memberships WHERE organization_id = $1 AND id = $2 AND role = 'coordinator' AND active = true FOR SHARE", [actor.organizationId, actor.coordinatorId]) : null;
     await client.query("INSERT INTO mentoring.assignments (id,organization_id,participant_id,mentor_id,coordinator_id,assigned_at,followup_anchor_at,version) VALUES ($1,$2,$3,$4,$5,$6,$6,1)", [id, actor.organizationId, id, actor.id, coordinator?.rows[0]?.id ?? null, now]);
   }
-  await audit(client, actor, command, id, { version: 1 });
+  await audit(client, actor, command, id, command.type === "review_join_request"
+    ? { version: 1, requestId: command.requestId, decision: command.decision }
+    : { version: 1 });
   return success(command, id);
 }
 
@@ -201,6 +207,39 @@ async function resendStaffInvite(client: PoolClient, actor: StaffProfile, comman
   return { ...success(command), staffId: member.id };
 }
 
+async function setDepartmentHead(client: PoolClient, actor: StaffProfile, command: Extract<MentoringCommand, { type: "set_department_head" }>): Promise<CommandResult> {
+  // Serialize appointments even for a vacant seat. Lock both accounts through
+  // commit so neither eligibility nor current authority can change mid-swap.
+  await client.query("SELECT id FROM mentoring.organizations WHERE id = $1 FOR UPDATE", [actor.organizationId]);
+  const { rows } = await client.query(`SELECT * FROM mentoring.memberships
+    WHERE organization_id = $1 AND (department_head = $2 OR id = $3)
+    ORDER BY id FOR UPDATE`, [actor.organizationId, command.department, command.staffId]);
+  const members = rows.map(staffFromRow);
+  const current = members.find((member) => member.departmentHead === command.department);
+  const candidate = members.find((member) => member.id === command.staffId);
+  if ((current?.id ?? null) !== command.expectedHolderId || (current?.version ?? null) !== command.expectedHolderVersion
+    || (candidate?.version ?? null) !== command.expectedVersion) {
+    return failure("conflict", "המינוי או פרטי הצוות השתנו. יש לרענן את הנתונים ולבדוק את המינוי מחדש.");
+  }
+  if (candidate && !canAppointDepartmentHead(candidate)) {
+    return failure("validation", "יש לבחור חשבון צוות פעיל שכבר התחבר למערכת ואינו משמש בתפקיד הנהלה.", "staffId");
+  }
+  if (current) {
+    await client.query(`UPDATE mentoring.memberships SET department_head = NULL, sms_muted = false,
+      version = version + 1, updated_at = clock_timestamp() WHERE organization_id = $1 AND id = $2`,
+    [actor.organizationId, current.id]);
+  }
+  if (candidate) {
+    await client.query(`UPDATE mentoring.memberships SET department_head = $3,
+      version = version + 1, updated_at = clock_timestamp() WHERE organization_id = $1 AND id = $2`,
+    [actor.organizationId, candidate.id, command.department]);
+  }
+  await audit(client, actor, command, undefined, {
+    department: command.department, previousStaffId: command.expectedHolderId, staffId: command.staffId,
+  });
+  return { ...success(command), staffId: command.staffId ?? command.expectedHolderId! };
+}
+
 async function setStaffActive(client: PoolClient, actor: StaffProfile, command: Extract<MentoringCommand, { type: "set_staff_active" }>): Promise<CommandResult> {
   // Serialize owner-count decisions, including concurrent requests by two CEOs.
   await client.query("SELECT id FROM mentoring.organizations WHERE id = $1 FOR UPDATE", [actor.organizationId]);
@@ -208,6 +247,7 @@ async function setStaffActive(client: PoolClient, actor: StaffProfile, command: 
   const row = result.rows[0];
   if (!row) return failure("not_found", "חבר/ת הצוות לא נמצאו.");
   const target = staffFromRow(row);
+  if (!command.active && target.departmentHead) return failure("forbidden", "יש להסיר את המינוי לראש תחום לפני ביטול הגישה לחשבון.");
   if (target.version !== command.expectedVersion) return failure("conflict", "פרטי חבר/ת הצוות השתנו. יש לרענן לפני עדכון ההרשאה.", "expectedVersion");
   if (!command.active && target.id === actor.id) return failure("forbidden", "לא ניתן לבטל את הגישה לחשבון המנכ״ל המחובר.");
   if (!command.active && target.role === "ceo" && target.active) {
@@ -246,9 +286,23 @@ export async function executeCommand(authUserId: string, verifiedEmail: string |
   try {
     return await withTransaction(async (client) => {
       const actor = await requireIdentity(client, authUserId, verifiedEmail, passwordEnabled);
+      if (command.type === "review_join_request" && !canReviewJoinRequests(actor)) {
+        return failure("forbidden", "אין הרשאה לטפל בבקשות הצטרפות.");
+      }
       let now = "";
       let view: ParticipantView | null = null;
       let resendTarget: (StaffProfile & { email: string }) | undefined;
+      if (command.type === "set_department_head" && !isOrganizationCeo(actor)) {
+        return failure("forbidden", "רק המנכ״ל רשאי למנות או להחליף ראשי תחומים.");
+      }
+      // Check the current target even on a retry. A promoted member may no
+      // longer be managed by a head who edited that account in the past.
+      if (actor.departmentHead && (command.type === "set_staff_active" || command.type === "update_staff" || command.type === "set_access_grant")) {
+        const target = await client.query("SELECT * FROM mentoring.memberships WHERE organization_id = $1 AND id = $2 FOR UPDATE", [actor.organizationId, command.staffId]);
+        if (!target.rows[0] || !canManageStaffAccount(actor, staffFromRow(target.rows[0]))) {
+          return failure("forbidden", "רק המנכ״ל רשאי לשנות חשבונות הנהלה.");
+        }
+      }
       if (command.type === "resend_staff_invite") {
         const denied = failure("forbidden", "אין הרשאה לשלוח הודעת הצטרפות או כניסה לחבר/ת הצוות הזה.");
         if (actor.role === "mentor") return denied;
@@ -272,7 +326,7 @@ export async function executeCommand(authUserId: string, verifiedEmail: string |
         }
       }
       if (isTrackingCommand(command) && !canUseTrackingCards(actor)) return failure("forbidden", "כרטיסי המעקב זמינים למנכ״ל ולרכזות בלבד.");
-      if (isTransferCommand(command) && !canCoordinatorManageTransfers(actor)) return failure("forbidden", "בקשות העברת שיוך מנוהלות בין רכזות בלבד.");
+      if (isTransferCommand(command) && !canCoordinatorManageTransfers(actor, command)) return failure("forbidden", "בקשות העברת שיוך מנוהלות בין רכזות בלבד.");
       if (command.type === "update_organization_settings" && actor.role !== "ceo") return failure("forbidden", "שינוי מדיניות זמין למנכ״ל בלבד.");
       if (command.type === "send_staff_sms" && actor.role !== "ceo") return failure("forbidden", "שליחת הודעות לצוות זמינה למנכ״ל בלבד.");
       if (command.type === "save_monthly_review" && !canReviewMonthlyScope(actor, command.scopeStaffId)) return failure("forbidden", "אין הרשאה לסקירה החודשית שנבחרה.");
@@ -316,7 +370,7 @@ export async function executeCommand(authUserId: string, verifiedEmail: string |
           return failure("conflict", "מזהה הפעולה כבר שימש לתוכן אחר. יש לשלוח פעולה חדשה.");
         }
         const result = receipt.rows[0].response as CommandResult;
-        if (result.ok && command.type === "create_participant") {
+        if (result.ok && (command.type === "create_participant" || (command.type === "review_join_request" && command.decision === "approve"))) {
           const current = await client.query("SELECT id FROM mentoring.participants WHERE organization_id=$1 AND id=$2", [actor.organizationId, command.operationId]);
           if (!current.rows[0]) return failure("not_found", "כרטיס החניכה נמחק לצמיתות. לא ניתן ליצור אותו מחדש באמצעות פעולה קודמת.");
         }
@@ -334,7 +388,7 @@ export async function executeCommand(authUserId: string, verifiedEmail: string |
       if (!parsed.ok) return parsed;
       const writeHash = hash ?? commandHash(parsed.command);
       const finish = async (result: CommandResult): Promise<CommandResult> => {
-        if (result.ok && result.participantId && ["create_participant", "update_participant", "assign_participant", "record_contact"].includes(command.type)) await rebuildParticipantReminders(client, actor.organizationId, result.participantId, actor.id, command.operationId, now);
+        if (result.ok && result.participantId && ["create_participant", "review_join_request", "update_participant", "assign_participant", "record_contact"].includes(command.type)) await rebuildParticipantReminders(client, actor.organizationId, result.participantId, actor.id, command.operationId, now);
         if (result.ok && ["create_staff", "set_staff_active", "update_staff", "set_sms_muted"].includes(command.type)) {
           const affected = await client.query("SELECT id FROM mentoring.participants WHERE organization_id = $1 AND deleted_at IS NULL ORDER BY id FOR UPDATE", [actor.organizationId]);
           for (const row of affected.rows) await rebuildParticipantReminders(client, actor.organizationId, String(row.id), actor.id, command.operationId, now);
@@ -388,7 +442,18 @@ export async function executeCommand(authUserId: string, verifiedEmail: string |
         case "create_staff": return finish(await createStaff(client, actor, command));
         case "resend_staff_invite": return finish(await resendStaffInvite(client, actor, command, resendTarget!));
         case "set_staff_active": return finish(await setStaffActive(client, actor, command));
-        case "create_participant": return finish(await createParticipant(client, actor, command, now));
+        case "set_department_head": return finish(await setDepartmentHead(client, actor, command));
+        case "create_participant": return finish(await createParticipant(client, actor, command, command.fields, now));
+        case "review_join_request": {
+          const { requestId, decision } = command;
+          const applicant = await consumeJoinRequest(client, actor, requestId, decision === "approve");
+          if (decision === "dismiss") {
+            await audit(client, actor, command, undefined, { requestId, decision });
+            return finish({ ...success(command), joinRequestId: requestId });
+          }
+          const created = await createParticipant(client, actor, command, applicant, now);
+          return finish({ ...created, joinRequestId: requestId });
+        }
         case "update_participant": return finish(await updateParticipant(client, actor, command, view!));
         case "assign_participant": return finish(await assignParticipant(client, actor, command, view!, now));
         case "record_contact": return finish(await recordContact(client, actor, command, view!, now));

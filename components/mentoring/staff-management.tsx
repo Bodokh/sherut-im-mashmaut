@@ -20,15 +20,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/staff/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/staff/ui/tooltip";
 import type { ApiFailure, CommandSuccess, StaffProfile } from "@/lib/mentoring/contracts";
-import type { StaffRole } from "@/lib/mentoring/domain";
+import { canManageStaffAccount } from "@/lib/mentoring/domain";
 import { canSendStaffInvite } from "@/lib/mentoring/staff-invites";
 import { useWorkspace } from "@/lib/mentoring/workspace-client";
 import { cn } from "@/lib/mentoring/ui-utils";
 import { DraftStatus, useFormDraft } from "./form-draft";
 import { changedStaffFields, isPendingStaffPreapproval, staffEditValues } from "./staff-form-state";
 import { teamStaff } from "./personal-area-state";
+import { roleNames as roleLabels, staffRoleLabel } from "./common";
+import { DepartmentHeads } from "./department-heads";
 
-const roleLabels: Record<StaffRole, string> = { mentor: "חונך/ת", coordinator: "רכז/ת", ceo: "מנכ״ל" };
 const onboardingEmailLabels = {
   queued: "הדוא״ל ממתין לשליחה",
   accepted: "ספק הדוא״ל קיבל את ההודעה",
@@ -158,7 +159,7 @@ function StaffEditForm({ member, onClose, onBusyChange }: { member: StaffProfile
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ApiFailure["error"] | null>(null);
   const submitting = useRef(false);
-  if (!snapshot || snapshot.actor.role !== "ceo") return null;
+  if (!snapshot || !canManageStaffAccount(snapshot.actor, member)) return null;
   const values = draft.value;
   const stale = draft.hydrated && values.baseVersion !== member.version;
   const coordinators = snapshot.staff.filter((person) => person.id !== member.id && (person.active || isPendingStaffPreapproval(person)) && person.role === "coordinator" && person.organizationId === snapshot.actor.organizationId);
@@ -168,7 +169,7 @@ function StaffEditForm({ member, onClose, onBusyChange }: { member: StaffProfile
   function fail(error: ApiFailure["error"]) { setFailure(error); const field = error.field?.split(".").at(-1); const suffix: Record<string, string> = { displayName: "name", email: "email", phone: "phone", role: "role-mentor", coordinatorId: "coordinator" }; if (field && suffix[field]) document.getElementById(`${formId}-${suffix[field]}`)?.focus(); }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!snapshot || snapshot.actor.role !== "ceo" || !draft.hydrated || stale || submitting.current) return;
+    if (!snapshot || !canManageStaffAccount(snapshot.actor, member) || !draft.hydrated || stale || submitting.current) return;
     if (!values.displayName.trim()) { fail({ code: "validation", field: "displayName", message: "יש להזין את שם חבר/ת הצוות." }); return; }
     if (values.displayName.trim().length > 200) { fail({ code: "validation", field: "displayName", message: "שם מלא יכול להכיל עד 200 תווים. יש לקצר את השם." }); return; }
 
@@ -197,12 +198,12 @@ function StaffEditForm({ member, onClose, onBusyChange }: { member: StaffProfile
   if (draft.recovered) return <RecoveredStaffSave result={draft.recovered} clear={draft.clear} onClose={onClose}><dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 text-sm"><dt>שם בטיוטה</dt><dd>{values.displayName}</dd><dt>טלפון בטיוטה</dt><dd dir="ltr">{values.phone || "ללא טלפון"}</dd><dt>תפקיד בטיוטה</dt><dd>{roleLabels[values.role]}</dd><dt>רכז/ת בטיוטה</dt><dd>{snapshot.staff.find((person) => person.id === values.coordinatorId)?.displayName ?? "ללא רכז/ת"}</dd></dl></RecoveredStaffSave>;
   return <form onSubmit={save} noValidate className="flex flex-col gap-5">
     <ActionError message={failure?.message ?? null} /><OfflineNotice />
-    <VersionNotice stale={stale} onReview={() => { update("baseVersion", member.version); setFailure(null); }}><p>המידע העדכני: {member.displayName} · {member.phone ?? "ללא טלפון"} · {roleLabels[member.role]} · {snapshot.staff.find((person) => person.id === member.coordinatorId)?.displayName ?? "ללא רכז/ת"}</p><p>הטיוטה: {values.displayName || "ללא שם"} · {values.phone || "ללא טלפון"} · {roleLabels[values.role]} · {snapshot.staff.find((person) => person.id === values.coordinatorId)?.displayName ?? "ללא רכז/ת"}</p></VersionNotice>
+    <VersionNotice stale={stale} onReview={() => { update("baseVersion", member.version); setFailure(null); }}><p>המידע העדכני: {member.displayName} · {member.phone ?? "ללא טלפון"} · {staffRoleLabel(member)} · {snapshot.staff.find((person) => person.id === member.coordinatorId)?.displayName ?? "ללא רכז/ת"}</p><p>הטיוטה: {values.displayName || "ללא שם"} · {values.phone || "ללא טלפון"} · {roleLabels[values.role]} · {snapshot.staff.find((person) => person.id === values.coordinatorId)?.displayName ?? "ללא רכז/ת"}</p></VersionNotice>
     <fieldset disabled={busy || !draft.hydrated || stale} className="min-w-0 border-0 p-0"><FieldGroup>
       <Field data-invalid={invalidField === "displayName" || undefined}><FieldLabel htmlFor={`${formId}-name`}>שם מלא</FieldLabel><Input id={`${formId}-name`} value={values.displayName} onChange={(event) => update("displayName", event.target.value)} maxLength={200} required aria-invalid={invalidField === "displayName" || undefined} aria-describedby={invalidField === "displayName" ? `${formId}-displayName-error` : undefined} /><FieldFailure failure={failure} field="displayName" formId={formId} /></Field>
       <Field data-invalid={invalidField === "phone" || undefined}><FieldLabel htmlFor={`${formId}-phone`}>טלפון צוות · רשות</FieldLabel><PhoneInput id={`${formId}-phone`} value={values.phone} onChange={(value) => update("phone", value)} aria-invalid={invalidField === "phone" || undefined} aria-describedby={invalidField === "phone" ? `${formId}-phone-error` : undefined} /><FieldFailure failure={failure} field="phone" formId={formId} /></Field>
       <Field><FieldLabel>כתובת דוא״ל להתחברות</FieldLabel><p dir="ltr" className="break-all text-sm">{member.email ?? "לא הוגדרה כתובת דוא״ל"}</p><FieldDescription>הדוא״ל ופרטי חשבון ההתחברות מנוהלים בנפרד ואינם ניתנים לעריכה בטופס זה.</FieldDescription></Field>
-      <Field data-invalid={invalidField === "role" || undefined}><FieldLabel id={`${formId}-role-label`}>תפקיד במערכת</FieldLabel>{member.role === "ceo" ? <p className="text-sm">מנכ״ל · התפקיד נשמר</p> : <ToggleGroup variant="outline" value={[values.role]} multiple={false} disabled={busy || !draft.hydrated || stale} aria-labelledby={`${formId}-role-label`} onValueChange={(next) => { if (next[0] === "mentor" || next[0] === "coordinator") update("role", next[0]); }}><ToggleGroupItem id={`${formId}-role-mentor`} aria-invalid={invalidField === "role" || undefined} aria-describedby={invalidField === "role" ? `${formId}-role-error` : undefined} value="mentor">חונך/ת</ToggleGroupItem><ToggleGroupItem value="coordinator">רכז/ת</ToggleGroupItem></ToggleGroup>}<FieldDescription>לפני שינוי תפקיד או צוות, יש להעביר שיוכים והרשאות קיימים שאינם מתאימים לתפקיד החדש.</FieldDescription><FieldFailure failure={failure} field="role" formId={formId} /></Field>
+      <Field data-invalid={invalidField === "role" || undefined}><FieldLabel id={`${formId}-role-label`}>{member.departmentHead ? "תפקיד בצוות · המינוי לראש תחום יישמר" : "תפקיד במערכת"}</FieldLabel>{member.role === "ceo" ? <p className="text-sm">מנכ״ל · התפקיד נשמר</p> : <ToggleGroup variant="outline" value={[values.role]} multiple={false} disabled={busy || !draft.hydrated || stale} aria-labelledby={`${formId}-role-label`} onValueChange={(next) => { if (next[0] === "mentor" || next[0] === "coordinator") update("role", next[0]); }}><ToggleGroupItem id={`${formId}-role-mentor`} aria-invalid={invalidField === "role" || undefined} aria-describedby={invalidField === "role" ? `${formId}-role-error` : undefined} value="mentor">חונך/ת</ToggleGroupItem><ToggleGroupItem value="coordinator">רכז/ת</ToggleGroupItem></ToggleGroup>}<FieldDescription>לפני שינוי תפקיד או צוות, יש להעביר שיוכים והרשאות קיימים שאינם מתאימים לתפקיד החדש.</FieldDescription><FieldFailure failure={failure} field="role" formId={formId} /></Field>
       {member.role !== "ceo" && values.role === "mentor" && <Field data-invalid={invalidField === "coordinatorId" || undefined}><FieldLabel htmlFor={`${formId}-coordinator`}>רכז/ת אחראי/ת</FieldLabel><Select items={items} value={values.coordinatorId} disabled={busy || !draft.hydrated || stale} onValueChange={(value) => update("coordinatorId", value ?? "none")}><SelectTrigger id={`${formId}-coordinator`} className="w-full" aria-invalid={invalidField === "coordinatorId" || undefined} aria-describedby={invalidField === "coordinatorId" ? `${formId}-coordinatorId-error` : undefined}><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectLabel>שיוך לצוות</SelectLabel>{items.map((item) => <SelectItem key={item.value} value={item.value} className="min-h-11">{item.label}</SelectItem>)}</SelectGroup></SelectContent></Select><FieldFailure failure={failure} field="coordinatorId" formId={formId} /></Field>}
     </FieldGroup></fieldset>
     <DraftStatus status={draft.status} onRetry={draft.retry} />
@@ -215,12 +216,12 @@ function StaffAccessForm({ member, onClose, onBusyChange }: { member: StaffProfi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
-  if (!snapshot || snapshot.actor.role !== "ceo" || snapshot.actor.id === member.id) return null;
+  if (!snapshot || !canManageStaffAccount(snapshot.actor, member) || member.departmentHead || snapshot.actor.id === member.id) return null;
   const values = draft.value;
   const stale = draft.hydrated && values.baseVersion !== member.version;
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!snapshot || snapshot.actor.role !== "ceo" || snapshot.actor.id === member.id || !draft.hydrated || stale || submitting.current) return;
+    if (!snapshot || !canManageStaffAccount(snapshot.actor, member) || member.departmentHead || snapshot.actor.id === member.id || !draft.hydrated || stale || submitting.current) return;
     if (member.active === values.active) { setError("מצב הגישה המבוקש כבר מוצג. יש לבדוק את רשימת הצוות המעודכנת."); return; }
     const payload = { type: "set_staff_active" as const, staffId: member.id, expectedVersion: values.baseVersion, active: values.active };
     const validation = parseCommand({ ...payload, operationId: crypto.randomUUID() });
@@ -327,15 +328,16 @@ export function StaffManagement() {
     </Button>;
   }
   function controls(member: StaffProfile) {
-    if (!isCeo) return null;
+    if (!isCeo || !canManageStaffAccount(actor, member)) return null;
     if (isPendingStaffPreapproval(member)) return <p className="text-xs text-muted-foreground">ניהול הגישה יתאפשר לאחר אישור החברות במערכת</p>;
-    return <div className="flex flex-wrap items-center gap-2"><Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon" aria-label="עריכת פרטים" onClick={() => setTarget({ id: member.id, mode: "edit" })} />}><Pencil aria-hidden="true" /></TooltipTrigger><TooltipContent>עריכת פרטי הצוות</TooltipContent></Tooltip>{member.id !== actor.id && <Button variant="outline" onClick={() => setTarget({ id: member.id, mode: "access" })}>{member.active ? <UserRoundMinus data-icon="inline-start" /> : <UserRoundCheck data-icon="inline-start" />}{member.active ? "ביטול גישה" : "הפעלת גישה"}</Button>}</div>;
+    return <div className="flex flex-wrap items-center gap-2"><Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon" aria-label="עריכת פרטים" onClick={() => setTarget({ id: member.id, mode: "edit" })} />}><Pencil aria-hidden="true" /></TooltipTrigger><TooltipContent>עריכת פרטי הצוות</TooltipContent></Tooltip>{member.id !== actor.id && !member.departmentHead && <Button variant="outline" onClick={() => setTarget({ id: member.id, mode: "access" })}>{member.active ? <UserRoundMinus data-icon="inline-start" /> : <UserRoundCheck data-icon="inline-start" />}{member.active ? "ביטול גישה" : "הפעלת גישה"}</Button>}</div>;
   }
   function accessStatus(member: StaffProfile, pendingLabel: string) {
     const awaitingSetup = member.onboardingEmailStatus && !member.authUserId;
     return <div className="flex min-w-0 max-w-full flex-col items-start gap-2"><div className="flex min-w-0 max-w-full items-center gap-1"><Badge className="h-auto min-h-5 max-w-full whitespace-normal" variant={member.active ? "secondary" : "outline"}>{isPendingStaffPreapproval(member) ? pendingLabel : member.active ? awaitingSetup ? "גישה מאושרת" : "גישה פעילה" : "ללא גישה"}</Badge>{isCeo && member.id === actor.id && <Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon" aria-label="אין אפשרות לבטל את הגישה של החשבון שלך" />}><Info aria-hidden="true" /></TooltipTrigger><TooltipContent>אין אפשרות לבטל את הגישה של החשבון שלך</TooltipContent></Tooltip>}</div>{member.localPending && !isPendingStaffPreapproval(member) && <Badge className="h-auto min-h-5 max-w-full whitespace-normal" variant="outline">עדכון ממתין לאישור</Badge>}</div>;
   }
   return <TooltipProvider><div className="flex min-w-0 flex-col gap-4">
+    <DepartmentHeads />
     {canCreate && <OfflineNotice />}
     {canCreate && !isOnline && <p className="text-sm text-muted-foreground">שליחת הזמנה או קישור כניסה זמינה כשיש חיבור לאינטרנט.</p>}
     <Card className="min-w-0 max-w-full"><CardHeader><CardTitle>{actor.role === "coordinator" ? "הצוות שלי" : "צוות הליווי"}</CardTitle><CardDescription>{activeCount} עם גישה מאושרת · {inactiveCount} ללא גישה{pendingCount > 0 ? ` · ${pendingCount} בקשות חברות ממתינות לאישור` : ""}</CardDescription><CardAction>{canCreate ? <AddStaffDialog /> : <Badge variant="secondary">{visibleStaff.length} בצוות</Badge>}</CardAction></CardHeader>
@@ -345,7 +347,7 @@ export function StaffManagement() {
             <colgroup><col /><col className="w-24" /><col /><col /><col className="w-36" />{isCeo && <col className="w-48" />}</colgroup>
             <TableHeader><TableRow><TableHead scope="col">שם</TableHead><TableHead scope="col">תפקיד</TableHead><TableHead scope="col">פרטי קשר</TableHead><TableHead scope="col">רכז/ת אחראי/ת</TableHead><TableHead scope="col">גישה</TableHead>{isCeo && <TableHead scope="col">ניהול צוות</TableHead>}</TableRow></TableHeader>
             <TableBody>{visibleStaff.map((member) => <TableRow key={member.id}>
-              <TableCell className="whitespace-normal"><div className="flex min-w-0 flex-col gap-1"><span className="font-medium [overflow-wrap:anywhere]">{member.displayName}</span>{member.id === actor.id && <span className="text-xs text-muted-foreground">החשבון שלך</span>}</div></TableCell>
+              <TableCell className="whitespace-normal"><div className="flex min-w-0 flex-col gap-1"><span className="font-medium [overflow-wrap:anywhere]">{member.displayName}</span>{member.departmentHead && <span className="text-xs text-muted-foreground">{staffRoleLabel(member)}</span>}{member.id === actor.id && <span className="text-xs text-muted-foreground">החשבון שלך</span>}</div></TableCell>
               <TableCell><Badge className="h-auto min-h-5 max-w-full whitespace-normal" variant="outline">{isPendingStaffPreapproval(member) ? "תפקיד מבוקש: " : ""}{roleLabels[member.role]}</Badge></TableCell>
               <TableCell className="whitespace-normal"><div className="flex min-w-0 flex-col gap-1"><span dir="ltr" className="[overflow-wrap:anywhere]">{member.phone ?? "לא הוזן טלפון"}</span>{member.email && <span dir="ltr" title={member.email} className="block max-w-full truncate text-xs text-muted-foreground">{member.email}</span>}</div></TableCell>
               <TableCell className="whitespace-normal"><span className="[overflow-wrap:anywhere]">{isPendingStaffPreapproval(member) ? "שיוך מבוקש: " : ""}{staff.find((person) => person.id === member.coordinatorId)?.displayName ?? "ללא שיוך"}</span></TableCell>
@@ -354,13 +356,13 @@ export function StaffManagement() {
             </TableRow>)}</TableBody>
           </Table>
         </div>
-        <div className="grid gap-3 md:hidden">{visibleStaff.map((member) => <Card key={member.id} size="sm"><CardHeader><CardTitle className="min-w-0 break-words">{member.displayName}</CardTitle><CardDescription>{isPendingStaffPreapproval(member) ? "תפקיד מבוקש: " : ""}{roleLabels[member.role]}{member.id === actor.id ? " · החשבון שלך" : ""}</CardDescription><CardAction>{accessStatus(member, "בקשת חברות ממתינה לאישור")}</CardAction></CardHeader><CardContent className="flex flex-col gap-2"><dl className="flex min-w-0 flex-col gap-2 text-sm"><div className="flex flex-col gap-1"><dt className="text-muted-foreground">פרטי קשר</dt><dd><span dir="ltr">{member.phone ?? "לא הוזן טלפון"}</span></dd>{member.email && <dd dir="ltr" className="break-all text-start">{member.email}</dd>}</div><div className="flex flex-col gap-1"><dt className="text-muted-foreground">{isPendingStaffPreapproval(member) ? "רכז/ת מבוקש/ת" : "רכז/ת אחראי/ת"}</dt><dd>{staff.find((person) => person.id === member.coordinatorId)?.displayName ?? "ללא שיוך"}</dd></div></dl>
+        <div className="grid gap-3 md:hidden">{visibleStaff.map((member) => <Card key={member.id} size="sm"><CardHeader><CardTitle className="min-w-0 break-words">{member.displayName}</CardTitle><CardDescription>{isPendingStaffPreapproval(member) ? "תפקיד מבוקש: " : ""}{roleLabels[member.role]}{member.departmentHead && " · " + staffRoleLabel(member)}{member.id === actor.id ? " · החשבון שלך" : ""}</CardDescription><CardAction>{accessStatus(member, "בקשת חברות ממתינה לאישור")}</CardAction></CardHeader><CardContent className="flex flex-col gap-2"><dl className="flex min-w-0 flex-col gap-2 text-sm"><div className="flex flex-col gap-1"><dt className="text-muted-foreground">פרטי קשר</dt><dd><span dir="ltr">{member.phone ?? "לא הוזן טלפון"}</span></dd>{member.email && <dd dir="ltr" className="break-all text-start">{member.email}</dd>}</div><div className="flex flex-col gap-1"><dt className="text-muted-foreground">{isPendingStaffPreapproval(member) ? "רכז/ת מבוקש/ת" : "רכז/ת אחראי/ת"}</dt><dd>{staff.find((person) => person.id === member.coordinatorId)?.displayName ?? "ללא שיוך"}</dd></div></dl>
           <StaffOnboardingStatus member={member} />
           {inviteControl(member)}
         </CardContent>{isCeo && <CardFooter>{controls(member)}</CardFooter>}</Card>)}</div>
-      </>}</CardContent><CardFooter><p className="text-xs leading-relaxed text-muted-foreground">{isCeo ? "אפשר לאשר חברות מראש, לערוך פרטים ולהפעיל או לבטל גישה. היסטוריית הפעילות נשמרת גם לאחר ביטול גישה." : actor.role === "coordinator" ? "אפשר להוסיף חונכים וחונכות לצוות שלך. שינוי פרטי צוות וגישה נמצא בידי המנכ״ל." : "שינוי חברות בצוות והרשאות נעשה על ידי ההנהלה."}</p></CardFooter>
+      </>}</CardContent><CardFooter><p className="text-xs leading-relaxed text-muted-foreground">{isCeo ? "אפשר לאשר חברות מראש, לערוך פרטים ולהפעיל או לבטל גישה. היסטוריית הפעילות נשמרת גם לאחר ביטול גישה." : actor.role === "coordinator" ? "אפשר להוסיף חונכים וחונכות לצוות שלך. שינוי פרטי צוות וגישה נמצא בידי ההנהלה." : "שינוי חברות בצוות והרשאות נעשה על ידי ההנהלה."}</p></CardFooter>
     </Card>
-    <Dialog open={target !== null && (target.mode === "invite" ? canCreate : isCeo)} onOpenChange={(next, details) => { if (busy) details.cancel(); else if (!next) closeDialog(); }}>
+    <Dialog open={target !== null && (selected !== undefined && (target.mode === "invite" ? canSendStaffInvite(actor, selected) : canManageStaffAccount(actor, selected) && (target.mode !== "access" || !selected.departmentHead)))} onOpenChange={(next, details) => { if (busy) details.cancel(); else if (!next) closeDialog(); }}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{target?.mode === "invite" ? selected ? staffInviteActionLabel(selected) : "שליחת דוא״ל לצוות" : target?.mode === "edit" ? "עריכת פרטי צוות" : "שינוי גישה לצוות"} · {selected?.displayName ?? "חבר/ת צוות"}</DialogTitle>

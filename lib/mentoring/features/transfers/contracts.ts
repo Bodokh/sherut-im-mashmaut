@@ -65,6 +65,15 @@ export function canViewTransfers(actor: Pick<StaffMember, "active" | "role"> | n
   return Boolean(actor?.active && (actor.role === "coordinator" || actor.role === "ceo"));
 }
 
-export function canCoordinatorManageTransfers(actor: Pick<StaffMember, "active" | "role"> | null | undefined): boolean {
+type TransferActor = Pick<StaffMember, "active" | "role" | "departmentHead" | "baseRole">;
+
+/** A coordinator's pending requests still belong to her team after appointment.
+ * The decision itself must also match the request's current coordinator ID. */
+export function canRespondToTransfer(actor: TransferActor): boolean {
+  return actor.active && (actor.role === "coordinator" || (Boolean(actor.departmentHead) && actor.baseRole === "coordinator"));
+}
+
+export function canCoordinatorManageTransfers(actor: TransferActor | null | undefined, command?: TransferCommand): boolean {
+  if (actor && command?.type === "respond_participant_transfer") return canRespondToTransfer(actor);
   return Boolean(actor?.active && actor.role === "coordinator");
 }

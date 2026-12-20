@@ -3,6 +3,7 @@ import { Header, buildHeaderCopy } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { RelatedLinks } from "@/components/site/RelatedLinks";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { MentoringJoinForm } from "@/components/forms/MentoringJoinForm";
 import { Button } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { PublicPageHero } from "@/components/pages/PublicPageHero";
@@ -41,7 +42,7 @@ export function InformationPage({ locale, dict, route, copy, graph, related }: {
 }) {
   const image = route === "lectures" ? media.homeFilmPoster : route === "guidance" ? media.support : undefined;
   const routeClass = route === "guidance" ? styles.guidance : route === "getInvolved" ? styles.getInvolved : "";
-  const contactHref = `${localizedPath(locale, "contact")}#contact-form`;
+  const contactHref = route === "guidance" ? "#join" : `${localizedPath(locale, "contact")}#contact-form`;
 
   return <>
     <Header locale={locale} currentRoute={route} copy={buildHeaderCopy(dict)} />
@@ -106,6 +107,8 @@ export function InformationPage({ locale, dict, route, copy, graph, related }: {
           <div><p>{copy.ctaText}</p>{route === "guidance" ? <p>{dict.support.disclaimer}</p> : null}<Button href={contactHref} variant="white" size="lg" arrow>{copy.cta}</Button></div>
         </div>
       </Section>
+
+      {route === "guidance" ? <MentoringJoinForm copy={dict.joinMentoring} locale={locale} /> : null}
 
       <Section className={styles.related}><RelatedLinks locale={locale} dict={dict} routes={related} /></Section>
     </main>

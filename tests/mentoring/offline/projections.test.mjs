@@ -79,6 +79,20 @@ test("pending role, team and activation commands advance staff tokens without ch
   assert.equal(apply(snapshot, update, true).staff[1].role, "coordinator");
 });
 
+test("a department head cannot project actions against another executive", () => {
+  for (const target of [{ role: "ceo" }, { role: "coordinator", departmentHead: "military" }]) {
+    const snapshot = fixture();
+    snapshot.actor.departmentHead = "national";
+    Object.assign(snapshot.staff[1], target);
+    const commands = [
+      { type: "update_staff", operationId: "edit", staffId: "target", expectedVersion: 1, fields: { phone: "0541234567" } },
+      { type: "set_staff_active", operationId: "deactivate", staffId: "target", expectedVersion: 1, active: false },
+      participantCommand("set_access_grant", { staffId: "target", expectedGrantVersion: null, actions: ["view"], expiresAt: null }),
+    ];
+    for (const command of commands) assert.equal(apply(snapshot, command), snapshot);
+  }
+});
+
 test("pending grants support sequential concurrency tokens without creating readable authority", () => {
   const snapshot = fixture();
   const grant = participantCommand("set_access_grant", { staffId: "target", expectedGrantVersion: null, actions: ["view", "edit"], expiresAt: null });

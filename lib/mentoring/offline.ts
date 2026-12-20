@@ -1,8 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { ApiFailure, CommandResult, CommandSuccess, MentoringCommand, WorkspaceSnapshot } from "./contracts";
 import { canPerformParticipantAction } from "./domain/index";
-import { applyOptimisticCommand } from "./offline-projections";
-import { canSendStaffInvite } from "./staff-invites";
+import { applyOptimisticCommand, canTargetStaff } from "./offline-projections";
 export { applyOptimisticCommand } from "./offline-projections";
 
 export const MENTORING_OFFLINE_DATABASE = "sherut-mentoring-private-v1";
@@ -192,6 +191,7 @@ export function isOfflineDraftAccessCurrent(snapshot: WorkspaceSnapshot | null, 
 
 function commandAllowed(snapshot: WorkspaceSnapshot, command: MentoringCommand, localCreates: ReadonlySet<string> = new Set()): boolean {
   const actor = snapshot.actor;
+  if (!canTargetStaff(snapshot, command)) return false;
   if (command.type === "permanently_delete_participant" || command.type === "request_participant_transfer" || command.type === "respond_participant_transfer" || snapshot.permanentlyDeletedParticipantIds?.includes(participantIdFor(command) ?? "")) return false;
   if (participantCommand(command) && "participantId" in command) {
     const view = snapshot.participants.find((item) => item.participant.id === command.participantId);
@@ -217,12 +217,14 @@ function commandAllowed(snapshot: WorkspaceSnapshot, command: MentoringCommand, 
     return view.allowedActions ? view.allowedActions.includes(action) : canPerformParticipantAction(actor, view.participant, view.acceptedAssignment ?? view.assignment, action, view.accessGrants ?? []);
   }
   switch (command.type) {
+    case "set_department_head":
+    case "review_join_request":
     case "send_staff_sms": return false;
     case "save_tracking_card": return false;
     case "record_tracking_report": return false;
     case "create_participant": return true;
     case "create_staff": return actor.role === "ceo" || (actor.role === "coordinator" && command.fields.role === "mentor" && command.fields.coordinatorId === actor.id);
-    case "resend_staff_invite": return canSendStaffInvite(actor, snapshot.staff.find((member) => member.id === command.staffId));
+    case "resend_staff_invite": return true; // Checked against the current membership by canTargetStaff.
     case "evaluate_reminders": return actor.role !== "mentor";
     case "save_monthly_review": return actor.role === "ceo" || (actor.role === "coordinator" && command.scopeStaffId === actor.id);
     case "resolve_conflict": return actor.role === "ceo" && snapshot.conflicts.some((item) => item.id === command.conflictId);
@@ -478,6 +480,7 @@ export function createMentoringOfflineStore(databaseName = MENTORING_OFFLINE_DAT
   }
 
   async function enqueue(scope: OfflineScope, command: MentoringCommand, now = Date.now()): Promise<OfflineOperation> {
+    if (command.type === "set_department_head" || command.type === "review_join_request") throw new OfflineStorageError("invalid_command", "נדרש חיבור לאינטרנט. הבקשה לא נשמרה לביצוע מאוחר.");
     if (command.type === "permanently_delete_participant") throw new OfflineStorageError("invalid_command", "מחיקה לצמיתות דורשת חיבור פעיל ואישור מפורש. היא אינה נשמרת בתור המקומי.");
     if (command.type === "save_tracking_card" || command.type === "record_tracking_report") throw new OfflineStorageError("invalid_command", "עדכון כרטיס מעקב דורש חיבור פעיל. הבקשה לא נשמרה בתור המקומי.");
     if (command.type === "request_participant_transfer" || command.type === "respond_participant_transfer") throw new OfflineStorageError("invalid_command", "ניהול בקשות העברת שיוך דורש חיבור פעיל. הבקשה לא נשמרה בתור המקומי.");
@@ -489,6 +492,7 @@ export function createMentoringOfflineStore(databaseName = MENTORING_OFFLINE_DAT
     const sessions = transaction.objectStore("session");
     const session = await sessions.get("active");
     assertSession(session, scope, now);
+    if (!canTargetStaff(session.snapshot, command)) throw new OfflineStorageError("invalid_command", "אין הרשאה לבצע פעולה זו בחשבון הצוות שנבחר.");
     if (session.snapshot.permanentlyDeletedParticipantIds?.includes(participantIdFor(command) ?? "")) throw new OfflineStorageError("invalid_command", "הכרטיס נמחק לצמיתות. אין אפשרות לשמור או לשחזר עבורו עדכון מקומי.");
     const store = transaction.objectStore("operations");
     const key = resourceKey(scope, command.operationId);

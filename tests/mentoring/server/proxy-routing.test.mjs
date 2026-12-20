@@ -202,6 +202,19 @@ test("staff continuations forward the request pathname without weakening auth or
 });
 
 const staffEnv = { NEXT_PUBLIC_STAFF_HOST: staffHostName };
+
+test("only the exact public application endpoint bypasses Clerk, never the staff review queue", () => {
+  const loaded = loadProxy(productionKey, staffEnv);
+  const submit = "/api/mentoring/join";
+  const review = "/api/mentoring/join-requests";
+  const request = (host, path) => loaded.proxy(new NextRequest(`https://${host}${path}`), {});
+  assert.equal(request("www.imashmaut.co.il", submit).headers.get("x-middleware-next"), "1");
+  assert.equal(request(staffHostName, submit).status, 404);
+  for (const host of ["www.imashmaut.co.il", staffHostName]) {
+    assert.equal(request(host, review), loaded.middlewareResponse);
+    assert.equal(request(host, submit + "/extra"), loaded.middlewareResponse);
+  }
+});
 const parties = ["https://www.imashmaut.co.il", "https://imashmaut.co.il", `https://${staffHostName}`];
 
 test("an unset staff host keeps /staff on the current host and does not restrict Clerk parties", () => {

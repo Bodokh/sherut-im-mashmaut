@@ -24,3 +24,8 @@
   .site :global([data-site-button="white"]:hover) { background: #dceadf; }
 }
 @media (max-width: 760px) { .site { --header-h: 4.5rem; } }
+
+@media (min-width: 901px) {
+  .site :global(footer) { padding-bottom: calc(2.5rem + env(safe-area-inset-bottom)); }
+  .site :focus-visible { scroll-margin-bottom: 6.5rem; }
+}

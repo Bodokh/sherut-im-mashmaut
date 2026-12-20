@@ -56,7 +56,21 @@ export const commandSchema = z.discriminatedUnion("type", [
   }, strictObjectError) }, strictObjectError),
   z.strictObject({ ...operation, type: z.literal("resend_staff_invite"), staffId: recordIdSchema, expectedVersion: versionSchema }, strictObjectError),
   z.strictObject({ ...operation, type: z.literal("set_staff_active"), staffId: recordIdSchema, expectedVersion: versionSchema, active: booleanSchema("הגישה לצוות פעילה") }, strictObjectError),
+  z.strictObject({
+    ...operation, type: z.literal("set_department_head"),
+    department: z.enum(["national", "military"], { error: "יש לבחור תחום שירות." }),
+    expectedHolderId: recordIdSchema.nullable(), expectedHolderVersion: versionSchema.nullable(),
+    staffId: recordIdSchema.nullable(), expectedVersion: versionSchema.nullable(),
+  }, strictObjectError).refine((value) =>
+    value.staffId !== value.expectedHolderId
+    && (value.staffId === null) === (value.expectedVersion === null)
+    && (value.expectedHolderId === null) === (value.expectedHolderVersion === null),
+  { error: "יש לרענן את נתוני הצוות ולבחור את המינוי מחדש." }),
   z.strictObject({ ...operation, type: z.literal("create_participant"), fields }, strictObjectError),
+  z.strictObject({
+    ...operation, type: z.literal("review_join_request"), requestId: recordIdSchema,
+    decision: z.enum(["approve", "dismiss"], { error: "יש לבחור באישור או בסגירת הבקשה." }),
+  }, strictObjectError),
   z.strictObject({ ...operation, type: z.literal("update_participant"), participantId: recordIdSchema, expectedVersion: versionSchema, fields: fields.refine((value) => Object.keys(value).length > 0, { message: "יש לבחור לפחות שדה אחד לעדכון." }) }, strictObjectError),
   z.strictObject({ ...operation, type: z.literal("assign_participant"), participantId: recordIdSchema, expectedVersion: versionSchema, mentorId: recordIdSchema, coordinatorId: recordIdSchema.nullable() }, strictObjectError),
   z.strictObject({

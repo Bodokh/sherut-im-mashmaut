@@ -99,7 +99,8 @@ export const enLegal: LegalDictionary = {
           id: "information-collected",
           title: "Information we receive",
           paragraphs: [
-            "Website forms collect a name, email address and message. The contact form also lets you provide a phone number and select a topic. We also receive information you choose to share by phone, email or another contact channel, and correspondence needed to handle your enquiry.",
+            "The contact and comment forms collect a name, email address and message. The contact form also lets you provide a phone number and select a topic. We also receive information you choose to share by phone, email or another contact channel, and correspondence needed to handle your enquiry.",
+            "The mentoring request form requires your full name and phone number. You can also provide your service type, stage, placement and role. Requests are stored directly in the mentoring system for coordinators and management to review and contact you. Once approved, your details become part of your mentoring record.",
             "Mentoring records may include participant and contact details, service placement information, mentor assignments, meeting and conversation records, tasks and follow-up. Depending on what is shared, this information can be sensitive. The staff workspace also holds account and role details and activity records needed for permissions and oversight.",
             "When you access the website, infrastructure providers may process your IP address, access time, page address, browser and device information, and error and security logs to deliver and protect the service. Reading public pages does not require submitting personal information through a form.",
           ],

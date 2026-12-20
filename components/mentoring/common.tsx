@@ -32,6 +32,8 @@ import {
   computeFollowup,
   type Followup,
   type ManualColor,
+  type ServiceType,
+  type StaffMember,
   type StaffRole,
 } from "@/lib/mentoring/domain";
 import { initials } from "./format";
@@ -42,6 +44,15 @@ export const roleNames: Record<StaffRole, string> = {
   coordinator: "רכז/ת",
   ceo: "מנכ״ל",
 };
+export const departmentHeadNames: Record<ServiceType, string> = {
+  national: "ראש תחום ליווי וייעוץ לשירות לאומי",
+  military: "ראש תחום ליווי וייעוץ לשירות צבאי",
+};
+
+export function staffRoleLabel(member: Pick<StaffMember, "role" | "departmentHead">): string {
+  return member.departmentHead ? departmentHeadNames[member.departmentHead] : roleNames[member.role];
+}
+
 export { serviceStageNames } from "./participant-form-state";
 export const serviceNames = {
   national: "שירות לאומי",

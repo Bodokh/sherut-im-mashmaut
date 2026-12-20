@@ -22,6 +22,7 @@ type HeaderNavKey =
 
 export type HeaderCopy = {
   brandName: string;
+  joinMentoring: string;
   langName: string;
   nav: Pick<Dictionary["nav"], HeaderNavKey>;
   a11y: Pick<
@@ -39,6 +40,7 @@ export type HeaderCopy = {
 export function buildHeaderCopy(dict: Dictionary): HeaderCopy {
   return {
     brandName: dict.brand.name,
+    joinMentoring: dict.joinMentoring.title,
     langName: dict.langName,
     nav: {
       about: dict.nav.about,
@@ -123,6 +125,14 @@ export function Header({
           className="inline-flex min-w-0 shrink-0 rounded-lg text-ink-950 transition-opacity hover:opacity-85"
         >
           <Logo name={copy.brandName} className={styles.headerLogo} priority />
+        </Link>
+
+        <Link className={styles.joinBubble} href={`${localizedPath(locale, "guidance")}#join`}>
+          <svg viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
+            <path fill="#dceee2" d="M16 2C8.2 2 2 7.4 2 14.3c0 3.7 1.8 6.9 4.5 9.1L5 30l7.4-3.8c1.2.3 2.4.4 3.6.4 7.8 0 14-5.4 14-12.3S23.8 2 16 2Z" />
+            <path fill="#295e50" d="M16 21s-7-4.1-7-8.3a3.8 3.8 0 0 1 7-2 3.8 3.8 0 0 1 7 2C23 17 16 21 16 21Z" />
+          </svg>
+          {copy.joinMentoring}
         </Link>
 
         <nav aria-label={copy.a11y.menu} className="hidden items-center gap-0.5 xl:flex">

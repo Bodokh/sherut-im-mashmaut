@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { StaffProfile } from "../../contracts";
 import { canAccessParticipant } from "../../domain";
-import { iso, loadActorGrants, loadParticipant, staffFromRow } from "../../server/repository";
+import { asMentoringActor, iso, loadActorGrants, loadParticipant, staffFromRow } from "../../server/repository";
 import { getOrganizationSettings } from "../oversight/server";
 import { normalizeStaffMobile, planReminderOccurrences, reminderMessage, selectReminderRecipients } from "./policy";
 import { rebuildParticipantReminders, reminderTransaction, type ReminderTransaction } from "./server";
@@ -47,7 +47,7 @@ export async function claimReminder(client: PoolClient, actor: StaffProfile, job
   const job = await client.query("SELECT * FROM mentoring.reminder_jobs WHERE organization_id=$1 AND id=$2 FOR UPDATE", [actor.organizationId, jobId]);
   if (!job.rows[0] || !["pending", "blocked"].includes(job.rows[0].state) || Date.parse(iso(job.rows[0].scheduled_at)) > Date.parse(now)) return null;
   const identity = await client.query("SELECT * FROM mentoring.memberships WHERE organization_id=$1 AND id=$2 AND active=true FOR SHARE", [actor.organizationId, actor.id]);
-  const currentActor = identity.rows[0] ? staffFromRow(identity.rows[0]) : null;
+  const currentActor = identity.rows[0] ? asMentoringActor(staffFromRow(identity.rows[0])) : null;
   if (!currentActor || currentActor.role === "mentor") return null;
   const view = await loadParticipant(client, actor.organizationId, participantId);
   if (!view || (currentActor.role !== "ceo" && view.assignment?.coordinatorId !== currentActor.id)) return null;
@@ -133,7 +133,7 @@ export async function runDispatcher(options: { readonly actor: StaffProfile; rea
   const transport = options.transport === undefined ? configuredReminderTransport() : options.transport;
   const now = options.now ?? (() => new Date().toISOString());
   const limit = Math.max(1, Math.min(Math.floor(options.limit ?? 25), 100));
-  const authorized = await transaction(async (client) => (await client.query("SELECT id FROM mentoring.memberships WHERE organization_id=$1 AND id=$2 AND active=true AND role IN ('ceo','coordinator')", [options.actor.organizationId, options.actor.id])).rows.length > 0);
+  const authorized = await transaction(async (client) => (await client.query("SELECT id FROM mentoring.memberships WHERE organization_id=$1 AND id=$2 AND active=true AND (role IN ('ceo','coordinator') OR department_head IS NOT NULL)", [options.actor.organizationId, options.actor.id])).rows.length > 0);
   if (!authorized) return { considered: 0, claimed: 0, outcomes: {}, blocked: true };
   await transaction((client) => expireReminderLeases(client, options.actor.organizationId, now()));
   if (!transport || transportBlockedReason(transport) || !validProviderName(transport.provider)) return { considered: 0, claimed: 0, outcomes: {}, blocked: true };
@@ -144,7 +144,7 @@ export async function runDispatcher(options: { readonly actor: StaffProfile; rea
     WHERE j.organization_id=$1 AND (j.state='pending' OR (j.state='blocked' AND j.reason IN ('missing_sms_provider','missing_sms_credentials','sending_disabled'))) AND j.scheduled_at<=$2
       AND EXISTS (SELECT 1 FROM mentoring.assignments assigned WHERE assigned.organization_id=j.organization_id AND assigned.participant_id=j.participant_id AND assigned.ended_at IS NULL
         AND ((recipient.role='mentor' AND assigned.mentor_id=recipient.id) OR (recipient.role='coordinator' AND assigned.coordinator_id=recipient.id)))
-      AND (actor.role='ceo' OR (actor.role='coordinator' AND EXISTS(SELECT 1 FROM mentoring.assignments a WHERE a.organization_id=j.organization_id AND a.participant_id=j.participant_id AND a.ended_at IS NULL AND a.coordinator_id=actor.id)))
+      AND (actor.role='ceo' OR actor.department_head IS NOT NULL OR (actor.role='coordinator' AND EXISTS(SELECT 1 FROM mentoring.assignments a WHERE a.organization_id=j.organization_id AND a.participant_id=j.participant_id AND a.ended_at IS NULL AND a.coordinator_id=actor.id)))
     ORDER BY j.scheduled_at,j.id LIMIT $3`, [options.actor.organizationId, now(), limit, options.actor.id])).rows.map((row) => String(row.id)));
   let claimed = 0;
   const outcomes: Record<string, number> = {};
@@ -167,7 +167,7 @@ export async function reconcileReminder(options: { readonly actor: StaffProfile;
   const current = await transaction(async (client) => {
     const row = await client.query(`SELECT j.*,a.provider,a.provider_reference FROM mentoring.reminder_jobs j JOIN mentoring.reminder_attempts a ON a.organization_id=j.organization_id AND a.job_id=j.id AND a.claim_token=j.claim_token
       JOIN mentoring.memberships m ON m.organization_id=j.organization_id AND m.id=$3 AND m.active=true
-      WHERE j.organization_id=$1 AND j.id=$2 AND j.state IN ('uncertain','provider_accepted') AND (m.role='ceo' OR (m.role='coordinator' AND EXISTS(SELECT 1 FROM mentoring.assignments x WHERE x.organization_id=j.organization_id AND x.participant_id=j.participant_id AND x.ended_at IS NULL AND x.coordinator_id=m.id)))`, [options.actor.organizationId, options.jobId, options.actor.id]);
+      WHERE j.organization_id=$1 AND j.id=$2 AND j.state IN ('uncertain','provider_accepted') AND (m.role='ceo' OR m.department_head IS NOT NULL OR (m.role='coordinator' AND EXISTS(SELECT 1 FROM mentoring.assignments x WHERE x.organization_id=j.organization_id AND x.participant_id=j.participant_id AND x.ended_at IS NULL AND x.coordinator_id=m.id)))`, [options.actor.organizationId, options.jobId, options.actor.id]);
     return row.rows[0];
   });
   if (!current || current.provider !== options.transport.provider) return false;

@@ -19,9 +19,18 @@ export function staffFromRow(row: Row): StaffProfile {
     displayName: text(row.display_name), email: nullable(row.email), phone: nullable(row.phone),
     coordinatorId: nullable(row.coordinator_id), smsMuted: row.sms_muted === true,
     role: row.role as StaffProfile["role"], active: row.active === true, version: Number(row.version),
+    departmentHead: row.department_head === "national" || row.department_head === "military" ? row.department_head : null,
     ...(onboardingStatus === "queued" || onboardingStatus === "accepted" || onboardingStatus === "failed"
       ? { onboardingEmailStatus: onboardingStatus } : {}),
   };
+}
+
+/** Only the mentoring actor receives executive powers. Directory members,
+ * authentication and newsletter code keep the persisted membership role. */
+export function asMentoringActor(member: StaffProfile): StaffProfile {
+  return member.active && member.authUserId && member.departmentHead
+    ? { ...member, baseRole: member.role, role: "ceo" }
+    : member;
 }
 
 export function participantFromRow(row: Row): ParticipantProfile {
@@ -83,7 +92,7 @@ export async function resolveStaffIdentity(authUserId: string, verifiedEmail?: s
 export async function requireIdentity(client: PoolClient, authUserId: string, verifiedEmail?: string | null, passwordEnabled?: boolean): Promise<StaffProfile> {
   const actor = await identityInTransaction(client, authUserId, verifiedEmail, passwordEnabled);
   if (!actor) throw new MentoringServerError("not_staff", "החשבון אינו משויך לצוות פעיל. יש לפנות להנהלה.");
-  return actor;
+  return asMentoringActor(actor);
 }
 
 export async function loadParticipant(client: PoolClient, organizationId: string, participantId: string, lock = false): Promise<ParticipantView | null> {

@@ -14,10 +14,11 @@ import { Label } from "@/components/staff/ui/label";
 import { Spinner } from "@/components/staff/ui/spinner";
 import { Textarea } from "@/components/staff/ui/textarea";
 import type { WorkspaceSnapshot } from "@/lib/mentoring/contracts";
+import { hasExecutiveAccess, isOrganizationCeo } from "@/lib/mentoring/domain";
 import { MAX_STAFF_SMS_RECIPIENTS, staffSmsRecipientKey, type StaffSmsBatchView, type StaffSmsDeliveryView, type StaffSmsRecipient } from "@/lib/mentoring/features/staff-messages/contracts";
 import { normalizeStaffMobile } from "@/lib/mentoring/features/reminders/policy";
 import type { WorkspaceContextValue } from "@/lib/mentoring/workspace-client";
-import { InlineError, readableError, roleNames, useCommandIntent } from "./common";
+import { InlineError, readableError, staffRoleLabel, useCommandIntent } from "./common";
 import { formatDateTime } from "./format";
 
 type ComposerProps = Pick<WorkspaceContextValue, "snapshot" | "isOnline" | "submitOnline" | "refresh">;
@@ -156,8 +157,8 @@ function StaffSmsForm({ snapshot, isOnline, submitOnline, refresh, scope }: Omit
       { staffId: member.id, expectedVersion: member.version },
       member.displayName,
       member.phone,
-      member.localPending ? "פרטי הצוות טרם נשמרו במערכת" : member.role === "ceo" && member.smsMuted ? "הודעות SMS מושתקות בחשבון זה" : null,
-      roleNames[member.role],
+      member.localPending ? "פרטי הצוות טרם נשמרו במערכת" : hasExecutiveAccess(member) && member.smsMuted ? "הודעות SMS מושתקות בחשבון זה" : null,
+      staffRoleLabel(member),
     ));
   const mentees = snapshot.participants
     .map(({ participant }) => participant)
@@ -274,7 +275,7 @@ function StaffSmsForm({ snapshot, isOnline, submitOnline, refresh, scope }: Omit
 
   return <Card>
     <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare className="size-5" aria-hidden="true" />שליחת SMS</CardTitle><CardDescription>אפשר לבחור אנשי צוות וחניכות או להוסיף מספר נייד ידנית. לכל מספר תישלח הודעה אחת.</CardDescription>
-      {isOnline && <nav className="flex flex-wrap gap-x-5 text-sm font-medium text-ink-800" aria-label="דיוור לרשימות חיצוניות">
+      {isOnline && isOrganizationCeo(snapshot.actor) && <nav className="flex flex-wrap gap-x-5 text-sm font-medium text-ink-800" aria-label="דיוור לרשימות חיצוניות">
         <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href={staffPublicPath("/staff/newsletter/contacts")} prefetch={false}>אנשי קשר ורשימות</Link>
         <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href={staffPublicPath("/staff/newsletter/sms")} prefetch={false}>שליחת SMS לרשימות</Link>
       </nav>}

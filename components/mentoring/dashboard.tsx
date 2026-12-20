@@ -40,6 +40,7 @@ import { ServiceStageSummary } from "./service-stage-summary";
 import { ParticipantEditor } from "./participant-forms";
 import { coordinatorGroups, personalParticipants } from "./personal-area-state";
 import { IncomingTransferAlertBanner } from "./transfer-requests";
+import { JoinRequests } from "./join-requests";
 
 function ResponsibilityList({ participants }: { participants: readonly ParticipantView[] }) {
   if (!participants.length) return <p className="text-sm text-muted-foreground">אין כרגע חניכות משויכות.</p>;
@@ -70,7 +71,7 @@ function CoordinatorResponsibilityList({ groups }: { groups: ReturnType<typeof c
 }
 
 export function DashboardView() {
-  const { snapshot } = useWorkspace();
+  const { snapshot, isOnline } = useWorkspace();
   const now = useNow();
   if (!snapshot) return null;
   const active = snapshot.participants.filter(
@@ -140,6 +141,9 @@ export function DashboardView() {
           </>
         }
       />
+      {management && isOnline && (
+        <JoinRequests key={snapshot.actor.authUserId} account={snapshot.actor.authUserId} refreshedAt={snapshot.serverTime} />
+      )}
       <IncomingTransferAlertBanner />
       {unassignedNewCount > 0 && (
         <Card className="border-dashed">

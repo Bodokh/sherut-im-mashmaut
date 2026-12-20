@@ -62,6 +62,7 @@ import type {
   WorkspaceSnapshot,
 } from "@/lib/mentoring/contracts";
 import type { GrantView } from "@/lib/mentoring/features/authority/contracts";
+import { canManageStaffAccount } from "@/lib/mentoring/domain";
 import { useWorkspace } from "@/lib/mentoring/workspace-client";
 import { AccessDenied, InlineError, SectionEmpty, readableError } from "./common";
 import { DraftRecovery } from "./draft-recovery";
@@ -98,7 +99,7 @@ const savedMessages: Record<AuthorityMode, string> = {
   restore: "הכרטיס שוחזר",
 };
 
-/** Administrative controls only appear for the accepted snapshot's active CEO. */
+/** Administrative controls require an active management role in the accepted snapshot. */
 export function ParticipantAuthorityControls({
   view,
 }: {
@@ -226,6 +227,7 @@ function GrantSummary({
   grant: GrantView;
   snapshot: WorkspaceSnapshot;
 }) {
+  const member = snapshot.staff.find((staff) => staff.id === grant.staffId);
   const expired =
     grant.expiresAt != null &&
     Date.parse(grant.expiresAt) <= Date.parse(snapshot.serverTime);
@@ -233,8 +235,7 @@ function GrantSummary({
     <div className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex flex-col gap-1 text-sm">
         <p className="font-medium">
-          {snapshot.staff.find((staff) => staff.id === grant.staffId)
-            ?.displayName ?? "חבר/ת צוות"}{" "}
+          {member?.displayName ?? "חבר/ת צוות"}{" "}
           <Badge variant="outline">
             {!grant.active ? "בוטלה" : expired ? "פג תוקף" : "בתוקף"}
           </Badge>
@@ -258,7 +259,7 @@ function GrantSummary({
           <p className="whitespace-pre-wrap break-words">{grant.reason}</p>
         )}
       </div>
-      <AuthorityDialog view={view} mode="grant" grant={grant} />
+      {member && canManageStaffAccount(snapshot.actor, member) && <AuthorityDialog view={view} mode="grant" grant={grant} />}
     </div>
   );
 }
@@ -371,7 +372,8 @@ function AuthorityForm({
   const values = draft.value;
   if (!snapshot || !snapshot.actor.active || snapshot.actor.role !== "ceo")
     return <AccessDenied />;
-  const staff = snapshot.staff.find((entry) => entry.id === values.staffId);
+  const grantTargets = snapshot.staff.filter((entry) => canManageStaffAccount(snapshot.actor, entry));
+  const staff = grantTargets.find((entry) => entry.id === values.staffId);
   const currentGrant = view.accessGrants?.find(
     (entry) => entry.staffId === values.staffId,
   );
@@ -589,7 +591,7 @@ function AuthorityForm({
                 <FieldLabel htmlFor="authority-staff">חבר/ת צוות</FieldLabel>
                 <Select
                   items={Object.fromEntries(
-                    snapshot.staff.map((entry) => [
+                    grantTargets.map((entry) => [
                       entry.id,
                       entry.displayName,
                     ]),
@@ -618,7 +620,7 @@ function AuthorityForm({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {snapshot.staff
+                      {grantTargets
                         .filter(
                           (entry) =>
                             entry.active || entry.id === grant?.staffId,

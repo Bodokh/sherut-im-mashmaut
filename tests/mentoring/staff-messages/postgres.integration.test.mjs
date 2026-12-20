@@ -105,7 +105,29 @@ test("manual staff SMS keeps recipient authority and a single durable handoff", 
     assert.equal((await database.query("SELECT count(*) FROM mentoring.staff_sms_batches WHERE organization_id=$1", [organizationId])).rows[0].count, "0");
   });
 
-  await t.test("shared normalized numbers create one delivery and diagnostics stay CEO-only", async () => {
+  await t.test("department heads can send and review batches, with mute and revocation checked again before dispatch", async () => {
+    const memberRow = await member("coordinator");
+    const head = staffFromRow((await database.query(`UPDATE mentoring.memberships
+      SET auth_user_id=$2, department_head='national', version=version+1 WHERE id=$1 RETURNING *`, [memberRow.id, randomUUID()])).rows[0]);
+    const recipient = await member("mentor", "0521234567");
+    const result = await batch(head, [recipient]);
+    const history = await transaction((client) => loadStaffSmsBatches(client, head));
+    assert.ok(history.some((item) => item.id === result.batchId));
+    const dispatch = (batchId) => runStaffSmsDispatcher({ organizationId, batchId, transport: accepted, transaction, now: () => now });
+    assert.equal((await dispatch(result.batchId)).claimed, 1);
+    const muted = await batch(head, [head]);
+    await database.query("UPDATE mentoring.memberships SET sms_muted=true,version=version+1 WHERE id=$1", [head.id]);
+    assert.equal((await dispatch(muted.batchId)).claimed, 0);
+    assert.equal((await deliveries(muted.batchId))[0].reason, "recipient_ineligible");
+    const pending = await batch(head, [recipient]);
+    await database.query("UPDATE mentoring.memberships SET department_head=NULL,sms_muted=false,version=version+1 WHERE id=$1", [head.id]);
+    assert.equal((await dispatch(pending.batchId)).claimed, 0);
+    assert.equal((await deliveries(pending.batchId))[0].reason, "sender_ineligible");
+    await assert.rejects(batch(head, [recipient]), { code: "forbidden" });
+    assert.deepEqual(await transaction((client) => loadStaffSmsBatches(client, head)), []);
+  });
+
+  await t.test("shared normalized numbers create one delivery and diagnostics stay management-only", async () => {
     const ceo = await member("ceo");
     const first = await member("mentor", "050-123-4567");
     const second = await member("coordinator", "+972501234567");

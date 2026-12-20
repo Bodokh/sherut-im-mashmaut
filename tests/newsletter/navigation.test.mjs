@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { hasExecutiveAccess } from "../../lib/mentoring/domain/index.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -17,6 +18,7 @@ function load(file, dependencies) {
     if (id === "react/jsx-runtime") return { jsx, jsxs: jsx };
     if (id === "next/link") return { default: "link" };
     if (id === "next/image") return { default: "image" };
+    if (id === "@/lib/mentoring/domain") return { hasExecutiveAccess };
     if (id === "@/lib/staff-host") return { staffPublicPath: path => path, toStaffInternalPath: path => path };
     if (id === "lucide-react" || id.startsWith("@/components/staff/ui/")) {
       return new Proxy({ useSidebar: () => ({ setOpenMobile() {} }) }, { get: (target, key) => target[key] ?? key });
@@ -36,13 +38,13 @@ function* elements(node) {
   yield* elements(node.props.children);
 }
 
-async function render(role, activeUser = "current", communications = role === "ceo", page = {}) {
+async function render(role, activeUser = "current", communications = role === "ceo", page = {}, departmentHead = null) {
   const frame = load("mentoring/staff-frame", {
     "@local/newsletter-studio/StudioAppearance": { StudioSurface: "studio-surface" },
     "@/components/newsletter/ImashmautTheme.module.css": { default: { header: "studio-header" } },
     "@clerk/nextjs": { useAuth: () => ({ userId: activeUser, isLoaded: true }) },
     "next/navigation": { usePathname: () => "/staff/newsletter/sms" },
-    "./common": { roleNames: {} }, "./format": { initials: name => name },
+    "./common": { staffRoleLabel: member => member.departmentHead ?? member.role }, "./format": { initials: name => name },
   });
   const navigation = load("newsletter/Navigation", {
     "@local/newsletter-studio/StudioAppearance": { StudioSurface: "studio-surface" },
@@ -50,7 +52,7 @@ async function render(role, activeUser = "current", communications = role === "c
     "@/components/mentoring/staff-frame": frame,
     "@/lib/mentoring/server/repository": { resolveStaffIdentity: async (...args) => {
       assert.deepEqual(args, ["current"]);
-      return role ? { displayName: "User", role, phone: "private" } : null;
+      return role ? { displayName: "User", role, departmentHead, phone: "private" } : null;
     } },
     "@local/newsletter-studio/locale": { localeInfo: () => ({ languageTag: "en", dir: "ltr" }) },
     "@/lib/newsletter/managers": { canManageCommunications: async id => id === "current" && communications },
@@ -109,6 +111,13 @@ test("communications grants add paid tools without granting CEO or mentoring acc
     assert.ok(!links.includes("/staff/newsletter/managers"));
     assert.equal(links.includes("/staff/participants"), role !== null);
   }
+});
+
+test("department heads retain mentoring navigation in Studio without gaining communications access", async () => {
+  const { links } = await render("mentor", "current", false, {}, "national");
+  assert.ok(links.includes("/staff/team"));
+  assert.ok(!links.includes("/staff/newsletter/sms"));
+  assert.ok(!links.includes("/staff/newsletter/contacts"));
 });
 
 test("switching accounts hides the previously rendered studio and sidebar", async () => {

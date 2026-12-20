@@ -1,5 +1,5 @@
 import type { MentoringCommand, ParticipantView, StaffProfile, WorkspaceSnapshot } from "./contracts";
-import { applyRecordedContact, canPerformParticipantAction, type ContactEntry, type Review } from "./domain/index";
+import { applyRecordedContact, canManageStaffAccount, canPerformParticipantAction, type ContactEntry, type Review } from "./domain/index";
 import type { OfflineOperation } from "./offline";
 import type { AuthorityCommand, AuthorityExtras, GrantView, ProtectionStateView } from "./features/authority/contracts";
 import type { AppointmentChange, ContactCommand, ContactHistory, ContactRevision } from "./features/contacts/contracts";
@@ -190,6 +190,18 @@ function projectParticipant(view: View, command: ProjectionCommand, actor: Staff
   return view;
 }
 
+export function canTargetStaff(snapshot: WorkspaceSnapshot, command: MentoringCommand): boolean {
+  if (command.type === "resend_staff_invite") {
+    return canSendStaffInvite(snapshot.actor, snapshot.staff.find((member) => member.id === command.staffId));
+  }
+  if (command.type !== "update_staff" && command.type !== "set_staff_active" && command.type !== "set_access_grant") return true;
+  const target = snapshot.staff.find((member) => member.id === command.staffId);
+  // Offline preapprovals can be absent from the accepted directory. Heads must
+  // wait until their target is verified as a non-executive staff member.
+  if (!target) return !snapshot.actor.departmentHead;
+  return canManageStaffAccount(snapshot.actor, target) && !(command.type === "set_staff_active" && target.departmentHead);
+}
+
 /** Pending projections keep the accepted identity, role and access controls intact. */
 export function applyOptimisticCommand(snapshot: WorkspaceSnapshot, operation: OfflineOperation, accepted = false): WorkspaceSnapshot {
   accepted = accepted === true;
@@ -198,7 +210,7 @@ export function applyOptimisticCommand(snapshot: WorkspaceSnapshot, operation: O
   const command = operation.command as ProjectionCommand;
   const actor = current.actor;
   const at = operation.queuedAt;
-  if (!actor.active) return snapshot;
+  if (!actor.active || !canTargetStaff(snapshot, command)) return snapshot;
   if (command.type === "create_staff") {
     if (actor.role === "mentor" || (actor.role === "coordinator" && (command.fields.role !== "mentor" || command.fields.coordinatorId !== actor.id)) || current.staff.some((entry) => entry.id === command.operationId)) return snapshot;
     const staff: StaffProfile = { ...command.fields, id: command.operationId, organizationId: actor.organizationId, authUserId: "", active: accepted, version: 1, smsMuted: false, localPending: !accepted };
@@ -206,7 +218,7 @@ export function applyOptimisticCommand(snapshot: WorkspaceSnapshot, operation: O
   }
   if (command.type === "resend_staff_invite") {
     const staff = current.staff.map((member): StaffProfile => {
-      if (member.id !== command.staffId || member.version !== command.expectedVersion || !canSendStaffInvite(actor, member)) return member;
+      if (member.id !== command.staffId || member.version !== command.expectedVersion) return member;
       return accepted ? { ...member, localInvitePending: false, onboardingEmailStatus: "queued" } : { ...member, localInvitePending: true };
     });
     return { ...current, staff };

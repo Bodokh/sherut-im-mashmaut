@@ -37,6 +37,49 @@ function snapshot(account = 'A') {
 const command = () => ({ type: 'update_participant', operationId: crypto.randomUUID(), participantId: 'p', expectedVersion: 1, fields: { profileNotes: 'test' } });
 const accepted = (operationId) => Response.json({ ok: true, acceptance: 'accepted', operationId, replayed: false, participantId: 'p' });
 
+test('appointment and join review check management authority, live connection and matching receipts', async () => {
+  const appoint = { type: 'set_department_head', department: 'military', expectedHolderId: null, expectedHolderVersion: null, staffId: 'staff_other', expectedVersion: 1 };
+  const revoke = { ...appoint, expectedHolderId: 'staff_other', expectedHolderVersion: 2, staffId: null, expectedVersion: null };
+  const review = { type: 'review_join_request', requestId: crypto.randomUUID(), decision: 'approve' };
+  for (const [role, departmentHead, mayAppoint, mayReview] of [
+    ['ceo', null, true, true], ['ceo', 'national', false, true], ['coordinator', null, false, true], ['mentor', null, false, false],
+  ]) {
+    await offline.mentoringOfflineStore.clear();
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine: true } });
+    const controller = new Controller();
+    const data = snapshot();
+    data.actor = { ...data.actor, role, departmentHead };
+    let posted = 0;
+    let mismatched = false;
+    globalThis.fetch = async (_url, options) => {
+      if (!options?.method) return Response.json(data);
+      posted++;
+      const intent = JSON.parse(options.body);
+      const receipt = intent.type === 'set_department_head'
+        ? { staffId: mismatched ? 'other' : 'staff_other' }
+        : { joinRequestId: mismatched ? 'wrong-request' : intent.requestId, ...(intent.decision === 'approve' ? { participantId: intent.operationId } : {}) };
+      return Response.json({ ok: true, operationId: intent.operationId, replayed: false, acceptance: 'accepted', ...receipt });
+    };
+    await controller.updateAuth(true, 'A');
+    for (const command of [appoint, revoke, review, { ...review, decision: 'dismiss' }]) {
+      const permitted = command.type === 'set_department_head' ? mayAppoint : mayReview;
+      const submit = () => controller.submit({ ...command, operationId: crypto.randomUUID() });
+      const before = posted;
+      navigator.onLine = false;
+      assert.equal((await submit()).ok, false);
+      assert.equal(posted, before);
+      navigator.onLine = true;
+      mismatched = true;
+      assert.equal((await submit()).ok, false);
+      mismatched = false;
+      assert.equal((await submit()).ok, permitted);
+      assert.equal(posted, before + (permitted ? 2 : 0));
+      assert.equal(controller.getSnapshot().pendingCount, 0);
+    }
+    controller.dispose();
+  }
+});
+
 test('controller preserves identity, replay, recovery, and snapshot versions with and without Web Locks', async () => {
 for (const locksEnabled of [false, true]) {
   let lockTail = Promise.resolve();

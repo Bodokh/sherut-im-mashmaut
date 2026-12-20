@@ -50,7 +50,8 @@ import {
 } from "@/components/staff/ui/sidebar";
 import { staffPublicPath, toStaffInternalPath } from "@/lib/staff-host";
 import { initials } from "./format";
-import { roleNames } from "./common";
+import { staffRoleLabel } from "./common";
+import { hasExecutiveAccess } from "@/lib/mentoring/domain";
 
 const navigation = [
   { href: "/staff", label: "האזור האישי שלי", icon: HomeIcon },
@@ -112,7 +113,7 @@ function NavigationItems({
   );
 }
 
-type SidebarActor = Pick<StaffProfile, "displayName" | "role">;
+type SidebarActor = Pick<StaffProfile, "displayName" | "role" | "departmentHead">;
 
 export function NewsletterFrame({ userId, member, communicationsAllowed, children, toolbar }: {
   userId: string;
@@ -142,8 +143,9 @@ export function StaffFrame({ actor, newsletterAllowed, communicationsAllowed, to
 }) {
   const pathname = toStaffInternalPath(usePathname());
   const tools = communicationsAllowed ? [...newsletterTools, ...smsTools] : newsletterTools;
-  const isManagement = actor.role !== "mentor";
-  const managementEntries = actor.role === "ceo" ? [...management, ...ceoManagement] : management;
+  const executive = hasExecutiveAccess(actor);
+  const isManagement = executive || actor.role === "coordinator";
+  const managementEntries = executive ? [...management, ...ceoManagement] : management;
   const items = [
     ...navigation,
     ...(newsletterAllowed ? tools : []),
@@ -229,7 +231,7 @@ export function StaffFrame({ actor, newsletterAllowed, communicationsAllowed, to
                 {actor.displayName}
               </p>
               <p className="text-xs text-muted-foreground">
-                {roleNames[actor.role]}
+                {staffRoleLabel(actor)}
               </p>
             </div>
             <Button

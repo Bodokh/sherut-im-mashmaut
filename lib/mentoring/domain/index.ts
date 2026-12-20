@@ -19,8 +19,32 @@ export interface StaffMember {
   readonly id: string;
   readonly organizationId: string;
   readonly role: StaffRole;
+  /** Set when a head is acting with broader permissions than the team role. */
+  readonly baseRole?: StaffRole;
+  /** Appointments preserve the underlying team role in the staff directory. */
+  readonly departmentHead?: ServiceType | null;
   readonly active: boolean;
   readonly version: number;
+}
+
+type StaffAuthority = Pick<StaffMember, "role" | "departmentHead">;
+
+export function hasExecutiveAccess(member: StaffAuthority): boolean {
+  return member.role === "ceo" || member.departmentHead === "national" || member.departmentHead === "military";
+}
+
+/** The mentoring actor has an effective CEO role. Only a real CEO owns appointments. */
+export function isOrganizationCeo(member: StaffAuthority): boolean {
+  return member.role === "ceo" && member.departmentHead == null;
+}
+
+export function canAppointDepartmentHead(member: StaffMember & { readonly authUserId: string }): boolean {
+  return member.active && Boolean(member.authUserId) && !hasExecutiveAccess(member);
+}
+
+export function canManageStaffAccount(actor: StaffMember, target: StaffMember): boolean {
+  return actor.active && actor.organizationId === target.organizationId
+    && (isOrganizationCeo(actor) || (hasExecutiveAccess(actor) && !hasExecutiveAccess(target)));
 }
 
 export interface Participant {

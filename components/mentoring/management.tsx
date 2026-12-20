@@ -58,7 +58,7 @@ import { Spinner } from "@/components/staff/ui/spinner";
 import { Switch } from "@/components/staff/ui/switch";
 import { StaffManagement } from "@/components/mentoring/staff-management";
 import type { MentoringCommand, StaffProfile } from "@/lib/mentoring/contracts";
-import type { Review, StaffRole } from "@/lib/mentoring/domain";
+import type { Review } from "@/lib/mentoring/domain";
 import { useWorkspace } from "@/lib/mentoring/workspace-client";
 import { DraftStatus, useFormDraft } from "./form-draft";
 import { OrganizationSettingsForm } from "./monthly-oversight";
@@ -66,14 +66,8 @@ import { operationalCommandIssue } from "./operational-form-state";
 import { RecoveryControls } from "./recovery-controls";
 import { RecycleBinView } from "./authority-controls";
 import { canReviewParticipant, contactReviewState } from "./management-command-state";
-import { serviceStageNames, useNow } from "./common";
+import { serviceStageNames, staffRoleLabel, useNow } from "./common";
 import { contactHasAcceptedBaseline } from "./contact-correction-state";
-
-const roleLabels: Record<StaffRole, string> = {
-  mentor: "חונך/ת",
-  coordinator: "רכז/ת",
-  ceo: "מנכ״ל",
-};
 
 const dateFormatter = new Intl.DateTimeFormat("he-IL", {
   dateStyle: "medium",
@@ -481,13 +475,13 @@ export function SettingsView() {
           <CardHeader>
             <CardTitle>{actor.displayName}</CardTitle>
             <CardDescription>פרטי החשבון המחובר</CardDescription>
-            <CardAction><Badge variant="outline">{roleLabels[actor.role]}</Badge></CardAction>
+            {!actor.departmentHead && <CardAction><Badge variant="outline">{staffRoleLabel(actor)}</Badge></CardAction>}
           </CardHeader>
           <CardContent>
             <dl className="flex flex-col gap-4 text-sm">
               <div className="flex flex-col gap-1"><dt className="text-muted-foreground">כתובת דוא״ל</dt><dd className="break-words"><span dir="ltr">{actor.email ?? "לא הוזנה כתובת"}</span></dd></div>
               <div className="flex flex-col gap-1"><dt className="text-muted-foreground">טלפון צוות</dt><dd><span dir="ltr">{actor.phone ?? "לא הוזן מספר"}</span></dd></div>
-              <div className="flex flex-col gap-1"><dt className="text-muted-foreground">תפקיד במערכת</dt><dd>{roleLabels[actor.role]}</dd></div>
+              <div className="flex flex-col gap-1"><dt className="text-muted-foreground">תפקיד במערכת</dt><dd>{staffRoleLabel(actor)}</dd></div>
             </dl>
           </CardContent>
         </Card>
@@ -502,7 +496,9 @@ export function SettingsView() {
                 <FieldContent>
                   <FieldLabel htmlFor="staff-sms" className="min-h-11 items-center">{isCeo ? "מסרונים יזומים" : "קבלת תזכורות ב־SMS"}</FieldLabel>
                   <FieldDescription id="staff-sms-description">
-                    {isCeo
+                    {actor.departmentHead
+                      ? "ההעדפה חלה רק על מסרונים יזומים. תזכורות ליווי אוטומטיות ימשיכו להגיע עבור חניכות שבאחריותך."
+                      : isCeo
                       ? "ההעדפה חלה רק על הודעות יזומות שנשלחות לצוות. חשבון המנכ״ל אינו מקבל תזכורות ליווי אוטומטיות."
                       : "קבלת SMS היא חלק ממערך הליווי ואינה ניתנת לביטול בחשבונות הצוות."}
                   </FieldDescription>

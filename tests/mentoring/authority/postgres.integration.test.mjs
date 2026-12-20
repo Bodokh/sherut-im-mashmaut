@@ -17,7 +17,7 @@ test("real PostgreSQL authority, lifecycle and tombstone boundaries", { skip: !e
   if (!process.env.MENTORING_DATABASE_URL && existsSync(envFile)) loadEnvFile(envFile);
   assert.ok(process.env.MENTORING_DATABASE_URL, "An already migrated development database is required.");
   const { executeCommand } = await import("../../../lib/mentoring/server/commands.ts");
-  const { getWorkspace } = await import("../../../lib/mentoring/server/repository.ts");
+  const { getWorkspace, resolveStaffIdentity } = await import("../../../lib/mentoring/server/repository.ts");
   const { getDatabasePool } = await import("../../../lib/mentoring/server/db.ts");
   const { loadAuthorityExtras } = await import("../../../lib/mentoring/features/authority/server.ts");
   const database = new Pool({ connectionString: process.env.MENTORING_DATABASE_URL_UNPOOLED ?? process.env.MENTORING_DATABASE_URL, max: 3, connectionTimeoutMillis: 10_000 });
@@ -423,5 +423,78 @@ test("real PostgreSQL authority, lifecycle and tombstone boundaries", { skip: !e
     denied(await run(formerCeo, earlier), "forbidden");
     const grant = (await database.query("SELECT version FROM mentoring.grants WHERE organization_id=$1 AND participant_id=$2 AND staff_id=$3", [organizationId, id, outsider.id])).rows[0];
     assert.equal(grant.version, 1);
+  });
+
+  await t.test("department appointments are CEO-only, auditable, and confined to mentoring", async () => {
+    const national = await addStaff("coordinator");
+    const military = await addStaff("mentor", national.id);
+    const replacement = await addStaff("coordinator");
+    const secondCeo = await addStaff("ceo");
+    const unclaimed = await addStaff("mentor");
+    const disabled = await addStaff("mentor");
+    await database.query("UPDATE mentoring.memberships SET auth_user_id=NULL WHERE id=$1", [unclaimed.id]);
+    await database.query("UPDATE mentoring.memberships SET active=false WHERE id=$1", [disabled.id]);
+    const appointment = (department, candidate, holder = null, holderVersion = null) => ({
+      operationId: randomUUID(), type: "set_department_head", department,
+      expectedHolderId: holder?.id ?? null, expectedHolderVersion: holderVersion,
+      staffId: candidate?.id ?? null, expectedVersion: candidate ? 1 : null,
+    });
+    const appoint = appointment("national", national);
+    for (const actor of [national, military]) denied(await run(actor, appoint), "forbidden");
+    for (const candidate of [secondCeo, unclaimed, disabled]) {
+      denied(await run(ceo, appointment("national", candidate)), "validation");
+    }
+    const own = await participant(ceo, military, national);
+    const outside = await participant(ceo, mentor, coordinator);
+    assert.equal(accepted(await run(ceo, appoint)).staffId, national.id);
+    assert.equal(accepted(await run(ceo, appoint)).replayed, true);
+    const other = appointment("military", military);
+    denied(await run(national, other), "forbidden");
+    denied(await run(ceo, { ...appointment("military", national), expectedVersion: 2 }), "validation");
+    accepted(await run(ceo, other));
+    for (const [head, department] of [[national, "national"], [military, "military"]]) {
+      const snapshot = await getWorkspace(head.authUserId, head.email);
+      assert.equal(snapshot.actor.role, "ceo");
+      assert.equal(snapshot.actor.departmentHead, department);
+      assert.equal(snapshot.staff.find((member) => member.id === head.id).role, head.role);
+      assert.equal((await resolveStaffIdentity(head.authUserId, head.email)).role, head.role);
+      assert.equal(snapshot.participants.find((item) => item.participant.id === own).assignment.mentorId, military.id);
+      assert.ok(snapshot.participants.find((item) => item.participant.id === outside).allowedActions.includes("delete"));
+      for (const target of [ceo, secondCeo, national, military]) {
+        const details = { staffId: target.id, expectedVersion: snapshot.staff.find((member) => member.id === target.id).version };
+        denied(await run(head, { ...details, operationId: randomUUID(), type: "set_staff_active", active: false }), "forbidden");
+        denied(await run(head, { ...details, operationId: randomUUID(), type: "update_staff", fields: { displayName: "אסור" } }), "forbidden");
+        denied(await run(head, { ...details, operationId: randomUUID(), type: "resend_staff_invite" }), "forbidden");
+      }
+      denied(await run(head, await authority(outside, "set_access_grant", { staffId: head.id, actions: ["view"], expectedGrantVersion: null, expiresAt: null })), "forbidden");
+    }
+    const pause = await authority(outside, "set_participant_lifecycle", { lifecycle: "paused" });
+    accepted(await run(national, pause));
+    accepted(await run(military, await authority(outside, "set_participant_lifecycle", { lifecycle: "active" })));
+    denied(await run(ceo, { staffId: national.id, expectedVersion: 2, operationId: randomUUID(), type: "set_staff_active", active: false }), "forbidden");
+    accepted(await run(national, { operationId: randomUUID(), type: "set_sms_muted", muted: true }));
+    denied(await run(ceo, appointment("national", replacement, national, 2)), "conflict");
+    const replace = appointment("national", replacement, national, 3);
+    denied(await run(military, replace), "forbidden");
+    accepted(await run(ceo, replace));
+    const former = await getWorkspace(national.authUserId, national.email);
+    assert.equal(former.actor.role, "coordinator");
+    assert.equal(former.actor.smsMuted, false);
+    assert.ok(!former.participants.some((item) => item.participant.id === outside));
+    denied(await run(national, pause), "forbidden");
+    denied(await run(national, await authority(outside, "delete_participant")), "forbidden");
+    assert.equal((await getWorkspace(replacement.authUserId)).actor.departmentHead, "national");
+    const event = await database.query("SELECT details FROM mentoring.audit WHERE actor_id=$1 AND operation_id=$2", [ceo.id, replace.operationId]);
+    assert.deepEqual(event.rows.map(row => row.details), [{ department: "national", previousStaffId: national.id, staffId: replacement.id }]);
+    accepted(await run(ceo, appointment("national", null, replacement, 2)));
+    accepted(await run(ceo, appointment("military", null, military, 2)));
+    assert.equal((await getWorkspace(military.authUserId)).actor.role, "mentor");
+
+    const first = await addStaff("mentor");
+    const second = await addStaff("mentor");
+    const results = await Promise.all([run(ceo, appointment("national", first)), run(secondCeo, appointment("national", second))]);
+    assert.deepEqual(results.map((item) => item.ok ? "accepted" : item.error.code).sort(), ["accepted", "conflict"]);
+    const heads = await database.query("SELECT id FROM mentoring.memberships WHERE organization_id=$1 AND department_head='national'", [organizationId]);
+    assert.deepEqual(heads.rows, [{ id: results.find((item) => item.ok).staffId }]);
   });
 });

@@ -60,6 +60,11 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   const pathname = requestPathname(request);
   const onStaffHost = isStaffHost(request);
 
+  // Only submissions are public. The review queue uses the authenticated staff API.
+  if (pathname === "/api/mentoring/join") {
+    return onStaffHost ? staffHostNotFound() : NextResponse.next();
+  }
+
   // Recipient links belong to the public site. Keep the token out of Clerk
   // redirects and the locale pathname header.
   if (pathname.startsWith("/sms/unsubscribe/") || pathname.startsWith("/s/") || pathname.startsWith("/l/")) {

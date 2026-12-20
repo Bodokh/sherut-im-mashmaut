@@ -66,6 +66,49 @@ try {
     return { pages, screenshot };
   });
 
+  for (const [prefix, title, width] of [["", "דברי עם אחות גדולה!", 360], ["/en", "Talk to a big sister!", 1280]]) {
+    await scenario(`Public mentoring request from ${prefix || "/"} to staff intake (mocked)`, async () => {
+      const requests = [];
+      const endpoint = `${baseURL}/api/mentoring/join`;
+      await page.route(endpoint, async (route) => {
+        requests.push(route.request().postDataJSON());
+        await route.fulfill({ status: 202, json: { ok: true } });
+      });
+      try {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`${baseURL}${prefix || "/"}`);
+        const shortcut = page.getByRole("link", { name: title, exact: true });
+        assert.equal(await shortcut.getAttribute("href"), `${prefix}/guidance#join`);
+        await page.evaluate(() => window.scrollBy({ top: 900, behavior: "instant" }));
+        const bounds = await shortcut.boundingBox();
+        assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.y >= 0 && bounds.y + bounds.height <= 800);
+        await shortcut.click();
+        await page.waitForURL(`${baseURL}${prefix}/guidance#join`);
+        const form = page.locator("#join form");
+        await form.getByRole("button").click();
+        assert.equal(await page.evaluate(() => document.activeElement?.id), "join-name");
+        assert.equal(await page.locator("#join-phone").getAttribute("aria-invalid"), "true");
+        assert.equal(requests.length, 0);
+        await page.locator("#join-name").fill(" Test Applicant ");
+        await page.locator("#join-phone").fill("050-123-4567");
+        if (prefix) {
+          await form.locator('[name="serviceType"]').selectOption("national");
+          await form.locator('[name="serviceStage"]').selectOption("before");
+        }
+        await form.getByRole("button").click();
+        await page.locator("#join [role=status]").waitFor();
+        assert.deepEqual(requests, [{
+          displayName: "Test Applicant", phone: "+972501234567",
+          ...(prefix ? { serviceType: "national", serviceStage: "before" } : {}),
+        }]);
+        return { width, mockedRequests: requests.length };
+      } finally {
+        await page.unroute(endpoint);
+        await page.setViewportSize({ width: 1440, height: 1000 });
+      }
+    });
+  }
+
   await scenario("Hebrew-prefixed public URL retains its canonical redirect", async () => {
     const response = await context.request.get(`${baseURL}/he/about`, { maxRedirects: 0 });
     assert.equal(response.status(), 308);
