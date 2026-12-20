@@ -1,0 +1,81 @@
+.trigger, .item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  text-align: start;
+  color: #173547;
+  cursor: pointer;
+}
+.trigger {
+  width: 100%;
+  padding-inline-end: .7rem;
+}
+.trigger:disabled { cursor: wait; opacity: .7; }
+.trigger:enabled:hover, .trigger[data-popup-open] { border-color: #295e50; }
+.trigger[data-popup-open] { box-shadow: 0 0 0 1px #295e50, 0 0 0 4px #295e501f; }
+.trigger:focus-visible {
+  outline: 2px solid #295e50;
+  outline-offset: 2px;
+}
+.chevron, .check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+.chevron {
+  width: 1.65rem;
+  height: 1.65rem;
+  color: #295e50;
+  background: #e9f2ed;
+}
+.trigger[data-popup-open] .chevron {
+  color: white;
+  background: #295e50;
+  transform: rotate(180deg);
+}
+.positioner { z-index: var(--z-modal); }
+.popup {
+  width: var(--anchor-width);
+  border: 1px solid #b7cec4;
+  border-radius: .85rem;
+  background: white;
+  box-shadow: 0 3px 6px #102d400d, 0 12px 32px #102d4021;
+  transform-origin: var(--transform-origin);
+}
+.list {
+  max-height: min(21rem, calc(var(--available-height) - 2px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .3rem;
+  border-radius: inherit;
+  outline: none;
+}
+.item {
+  min-height: 2.85rem;
+  padding: .5rem .7rem;
+  border-radius: .55rem;
+  line-height: 1.35;
+  outline: none;
+  user-select: none;
+}
+.item[data-selected] {
+  color: #19473d;
+  background: #e0eee6;
+  font-weight: 600;
+}
+.item[data-highlighted]:not([data-selected]) { background: #eef4f1; }
+.item:focus-visible { outline: 2px solid #538072; outline-offset: -2px; }
+.check { width: 1.3rem; height: 1.3rem; background: #295e50; color: white; }
+@media (max-width: 580px) {
+  .item { padding-inline: .5rem; gap: .25rem; }
+}
+@media (forced-colors: active) {
+  .item[data-highlighted] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chevron { transition: transform .18s ease, background-color .18s ease, color .18s ease; }
+  .popup { transition: opacity .14s ease, transform .14s var(--ease-out-quart); }
+  .popup[data-starting-style], .popup[data-ending-style] { opacity: 0; transform: scale(.98); }
+}

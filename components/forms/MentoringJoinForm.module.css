@@ -5,19 +5,19 @@
 .section fieldset { min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
 .grid label { display: block; font-weight: 500; }
-.grid input, .grid select {
-  display: block;
+.grid label > input, .grid .choice {
   width: 100%;
   margin-top: .4rem;
   min-height: 3.2rem;
   padding: .65rem .9rem;
   border: 1px solid #7a908a;
-  border-radius: .35rem;
+  border-radius: .65rem;
   background: white;
   font-weight: 400;
   font-size: 1rem;
 }
-.grid input:focus, .grid select:focus { outline: 2px solid #295e50; outline-offset: 2px; }
+.grid label > input { display: block; }
+.grid label > input:focus { outline: 2px solid #295e50; outline-offset: 2px; }
 .grid [aria-invalid] { border-color: #982a26; }
 .section [role="alert"] { display: block; margin-top: .5rem; color: #982a26; font-weight: 500; }
 .section details { margin-top: .75rem; }
@@ -37,10 +37,10 @@
 }
 @media (max-width: 580px) {
   .grid { gap: .75rem; }
-  .grid label:not(.choice) { grid-column: 1 / -1; }
-  .grid select { padding-inline: .4rem; }
-  .section button { width: 100%; }
+  .grid > label { grid-column: 1 / -1; }
+  .grid .choice { padding-inline: .65rem .5rem; gap: .25rem; }
+  .actions button { width: 100%; }
 }
-@media (max-width: 369px) {
+@media (max-width: 389px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
 }

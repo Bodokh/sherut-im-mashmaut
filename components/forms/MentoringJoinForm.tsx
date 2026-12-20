@@ -6,6 +6,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import { joinSubmissionSchema, type JoinSubmission } from "@/lib/mentoring/features/join/validation";
 import { localizedPath } from "@/lib/routes";
 import { Button } from "@/components/ui/Button";
+import { FormSelect } from "./FormSelect";
 import styles from "./MentoringJoinForm.module.css";
 
 const endpoint = "/api/mentoring/join";
@@ -37,7 +38,7 @@ export function MentoringJoinForm({ copy, locale }: { copy: Copy; locale: Locale
         errors[field] = field === "displayName" ? copy.invalidName : field === "phone" ? copy.invalidPhone : copy.invalid;
       }
       setInvalid(errors);
-      const first = form.elements.namedItem(Object.keys(errors)[0]);
+      const first = form.querySelector<HTMLElement>(`#${field(Object.keys(errors)[0] as Field).id}`);
       if (first instanceof HTMLElement) {
         const details = first.closest("details");
         if (details) details.open = true;
@@ -101,23 +102,37 @@ export function MentoringJoinForm({ copy, locale }: { copy: Copy; locale: Locale
                   <input {...field("phone")} type="tel" dir="ltr" required maxLength={40} autoComplete="tel" placeholder="050-123-4567" />
                   {fieldError("phone")}
                 </label>
-                <label className={styles.choice}>{copy.serviceType}
-                  <select {...field("serviceType")}>
-                    <option value="">{copy.optional}</option>
-                    <option value="national">{copy.national}</option>
-                    <option value="military">{copy.military}</option>
-                  </select>
+                <div>
+                  <FormSelect
+                    {...field("serviceType")}
+                    label={copy.serviceType}
+                    locale={locale}
+                    disabled={state === "sending"}
+                    className={styles.choice}
+                    items={[
+                      { value: "", label: copy.optional },
+                      { value: "national", label: copy.national },
+                      { value: "military", label: copy.military },
+                    ]}
+                  />
                   {fieldError("serviceType")}
-                </label>
-                <label className={styles.choice}>{copy.serviceStage}
-                  <select {...field("serviceStage")}>
-                    <option value="">{copy.optional}</option>
-                    <option value="before">{copy.before}</option>
-                    <option value="during">{copy.during}</option>
-                    <option value="after">{copy.after}</option>
-                  </select>
+                </div>
+                <div>
+                  <FormSelect
+                    {...field("serviceStage")}
+                    label={copy.serviceStage}
+                    locale={locale}
+                    disabled={state === "sending"}
+                    className={styles.choice}
+                    items={[
+                      { value: "", label: copy.optional },
+                      { value: "before", label: copy.before },
+                      { value: "during", label: copy.during },
+                      { value: "after", label: copy.after },
+                    ]}
+                  />
                   {fieldError("serviceStage")}
-                </label>
+                </div>
               </div>
               <details>
                 <summary>{copy.more}</summary>

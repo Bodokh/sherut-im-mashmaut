@@ -73,10 +73,16 @@ try {
   for (const [locale, route] of [['he','/contact'],['en','/en/contact']]) await scenario(`${locale} contact pending submission locks all controls and resets on success`, async () => {
     await go(route); await page.locator('[data-slot=phone-input]').waitFor({state:'visible'}); await fillValid('contact');
     const phone=page.locator('#contact-phone'), picker=page.locator('[data-slot=phone-input] button').first();
+    const topic=page.getByRole('combobox',{name:locale==='he'?'נושא הפנייה':'Subject'});
+    const initialTopic=await topic.innerText();
+    const choice=locale==='he'?'ליווי וסיוע':'Guidance & support';
+    await topic.click();
+    await page.getByRole('option',{name:choice,exact:true}).click();
     await phone.fill('0501234567'); const originalPhone=await phone.inputValue();
     const captured = new Promise(resolve => { pendingCaptured=resolve; }); holdNext=true; responseStatus=200;
     try {
       await submit('contact'); await captured;
+      assert.equal(requests.at(-1).topic,choice);
       const form=page.locator('form').first();
       for (const control of ['#contact-name','#contact-email','#contact-phone','#contact-topic','#contact-message','button[type=submit]']) assert.equal(await form.locator(control).isDisabled(), true, `${control} remains enabled while sending`);
       assert.equal(await picker.isDisabled(), true, 'country picker remains enabled while sending');
@@ -84,6 +90,7 @@ try {
       assert.equal(await phone.inputValue(),originalPhone); assert.equal(await page.locator('#contact-name').inputValue(),'Test Person');
       releaseResponse(); releaseResponse=undefined; await form.getByRole('status').waitFor({state:'visible'}); await form.getByRole('status').getByRole('button').click();
       for(const id of ['name','email','phone','message']) assert.equal(await page.locator(`#contact-${id}`).inputValue(),'');
+      assert.equal(await topic.innerText(),initialTopic);
       assert.equal(await picker.isEnabled(),true);
       return { delivery:'mocked delayed success', locked:['name','email','phone','country','topic','message','submit'], reset:true };
     } finally { if (releaseResponse) { releaseResponse(); releaseResponse=undefined; } holdNext=false; pendingCaptured=undefined; }

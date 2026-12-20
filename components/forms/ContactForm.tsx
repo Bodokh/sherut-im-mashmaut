@@ -4,10 +4,12 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { PhoneInput } from "@/components/staff/ui/phone-input";
+import { FormSelect } from "./FormSelect";
 import { contactSubmissionMessage, validateContactSubmission, type ContactErrors, type ContactField, type ContactLocale } from "@/lib/contact-validation";
 
 type FormDict = Dictionary["contact"]["form"];
 
+const labelClass = "mb-1.5 block text-sm font-semibold text-ink-800";
 const fieldClass =
   "w-full rounded-xl border bg-paper px-4 py-3 text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:ring-4 focus:ring-brand-500/15";
 
@@ -67,7 +69,7 @@ export function ContactForm({ form, privacyNotice, locale = "he" }: { form: Form
   }
 
   const labelFor = (name: string, label: string, required?: boolean) => (
-    <label htmlFor={`contact-${name}`} className="mb-1.5 block text-sm font-semibold text-ink-800">
+    <label htmlFor={`contact-${name}`} className={labelClass}>
       {label}
       {required ? <span className="text-danger"> *</span> : null}
     </label>
@@ -149,20 +151,17 @@ export function ContactForm({ form, privacyNotice, locale = "he" }: { form: Form
               {fieldError("email")}
             </div>
             <div>
-              {labelFor("topic", form.topic)}
-              <select
+              <FormSelect
                 {...fieldProps("topic")}
                 id="contact-topic"
                 name="topic"
-                defaultValue={form.topics[0]}
+                label={form.topic}
+                labelClassName={labelClass}
+                locale={locale}
+                disabled={submitState === "sending"}
+                items={form.topics.map((topic) => ({ value: topic, label: topic }))}
                 className={cn(fieldClass, "border-line focus:border-brand-500")}
-              >
-                {form.topics.map((topic) => (
-                  <option key={topic} value={topic}>
-                    {topic}
-                  </option>
-                ))}
-              </select>
+              />
               {fieldError("topic")}
             </div>
           </div>

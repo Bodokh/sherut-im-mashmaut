@@ -91,9 +91,21 @@ try {
         assert.equal(requests.length, 0);
         await page.locator("#join-name").fill(" Test Applicant ");
         await page.locator("#join-phone").fill("050-123-4567");
-        if (prefix) {
-          await form.locator('[name="serviceType"]').selectOption("national");
-          await form.locator('[name="serviceStage"]').selectOption("before");
+        const type = form.getByRole("combobox", { name: prefix ? "Type of service" : "סוג השירות" });
+        const stage = form.getByRole("combobox", { name: prefix ? "Stage of service" : "שלב השירות" });
+        await type.click();
+        await page.getByRole("option", { name: prefix ? "National service" : "שירות לאומי" }).click();
+        assert.equal(await form.locator('[name="serviceType"]').inputValue(), "national");
+        await stage.press("Enter");
+        await page.getByRole("listbox", { name: prefix ? "Stage of service" : "שלב השירות" }).waitFor();
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+        assert.equal(await form.locator('[name="serviceStage"]').inputValue(), "before");
+        if (!prefix) {
+          for (const trigger of [type, stage]) {
+            await trigger.click();
+            await page.getByRole("option", { name: "לא חובה" }).click();
+          }
         }
         await form.getByRole("button").click();
         await page.locator("#join [role=status]").waitFor();
