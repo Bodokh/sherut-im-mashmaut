@@ -63,11 +63,7 @@ function EranBio({ copy }: { copy: Dictionary["teamPage"]["eran"] }) {
       <a href="https://devshift.biz" target="_blank" rel="noreferrer" className={BIO_LINK_CLASS}>
         <bdi>{copy.devshiftName}</bdi>
       </a>
-      {copy.bioBetweenCompanies}
-      <a href="https://www.ai-crafters.com/" target="_blank" rel="noreferrer" className={BIO_LINK_CLASS}>
-        <bdi>{copy.aiCraftersName}</bdi>
-      </a>
-      {copy.bioAfterCompanies}
+      {copy.bioAfterDevShift}
     </>
   );
 }

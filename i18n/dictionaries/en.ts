@@ -807,9 +807,7 @@ export const en: Dictionary = {
         "Technology entrepreneur with more than a decade of experience building software and leading teams and AI products.",
       bioBeforeDevShift: "Co-founder and CEO of ",
       devshiftName: "DevShift",
-      bioBetweenCompanies: ", CTO of ",
-      aiCraftersName: "AI Crafters",
-      bioAfterCompanies: ", and activist.",
+      bioAfterDevShift: " and activist.",
     },
     talia: {
       name: "Talia Reuven",

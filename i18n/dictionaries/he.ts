@@ -828,9 +828,7 @@ export const he = {
         "יזם טכנולוגיה עם למעלה מעשור של ניסיון בפיתוח תוכנה ובהובלת צוותים ומוצרי בינה מלאכותית.",
       bioBeforeDevShift: "מייסד־שותף ומנכ״ל ",
       devshiftName: "DevShift",
-      bioBetweenCompanies: ", סמנכ״ל הטכנולוגיות של ",
-      aiCraftersName: "AI Crafters",
-      bioAfterCompanies: " ואקטיביסט.",
+      bioAfterDevShift: " ואקטיביסט.",
     },
     talia: {
       name: "טליה ראובן",

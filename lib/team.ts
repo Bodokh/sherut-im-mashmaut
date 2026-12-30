@@ -28,7 +28,7 @@ export function teamMembers(locale: Locale, t: Dictionary["teamPage"]): TeamMemb
       id: "team-member-5",
       name: eran.name,
       role: eran.role,
-      bio: `${eran.bioExperience} ${eran.bioBeforeDevShift}${eran.devshiftName}${eran.bioBetweenCompanies}${eran.aiCraftersName}${eran.bioAfterCompanies}`,
+      bio: `${eran.bioExperience} ${eran.bioBeforeDevShift}${eran.devshiftName}${eran.bioAfterDevShift}`,
       image: media.eranBodokh,
       email: "eran@imashmaut.co.il",
     },
