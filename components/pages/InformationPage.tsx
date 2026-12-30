@@ -13,8 +13,8 @@ import { media } from "@/lib/media";
 import { localizedPath, type SiteRouteKey } from "@/lib/routes";
 import styles from "./InformationPage.module.css";
 
-type InformationPageCopy = Dictionary["lecturesPage"];
 type InformationRoute = "lectures" | "guidance" | "getInvolved";
+type InformationPageCopy = Dictionary[`${InformationRoute}Page`];
 
 function ProgramSymbol({ route, index }: { route: InformationRoute; index: number }) {
   const paths = {
@@ -51,6 +51,7 @@ export function InformationPage({ locale, dict, route, copy, graph, related }: {
       <div className={styles.opening}>
         {route === "getInvolved" ? <PartnershipRoad /> : null}
         <PublicPageHero locale={locale} route={route} dict={dict} kicker={copy.kicker} title={copy.title} lead={copy.lead} image={image} imagePosition={route === "guidance" ? "center 58%" : "center 38%"}>
+          {route === "lectures" ? <p className={styles.gefenNotice}>{dict.lecturesPage.gefenNotice}</p> : null}
           <Button href={contactHref} variant="white" size="lg" arrow>{copy.cta}</Button>
         </PublicPageHero>
       </div>

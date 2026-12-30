@@ -57,6 +57,11 @@ main {
   margin: 0;
 }
 
+.phone a {
+  color: inherit;
+  text-decoration: none;
+}
+
 .poster img {
   display: block;
   max-width: 100%;
@@ -128,6 +133,7 @@ main {
 }
 
 .qr-card {
+  text-decoration: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -824,7 +830,7 @@ main {
 }
 
 .d5-portraits figure:nth-child(2) img {
-  object-position: 50% 50%;
+  object-position: 50% 25%;
 }
 
 .d5-portraits figure::after {

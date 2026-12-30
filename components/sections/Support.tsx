@@ -31,7 +31,7 @@ function SupportIcon({ index }: { index: number }) {
 
 export function Support({ dict }: { dict: Dictionary }) {
   const t = dict.support;
-  const { callCta, details } = dict.contact;
+  const { details } = dict.contact;
 
   return (
     <Section id="support" className={styles.support}>
@@ -65,7 +65,7 @@ export function Support({ dict }: { dict: Dictionary }) {
                 <path d="M5 4.5C5 3.7 5.7 3 6.5 3h2.1c.7 0 1.3.5 1.5 1.2l.8 2.9a1.5 1.5 0 0 1-.6 1.6l-1.3 1a12.6 12.6 0 0 0 5.3 5.3l1-1.3a1.5 1.5 0 0 1 1.6-.6l2.9.8c.7.2 1.2.8 1.2 1.5v2.1c0 .8-.7 1.5-1.5 1.5H18C10.8 19 5 13.2 5 6V4.5Z" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <span>
-                <span>{callCta}</span>
+                <span>{details.phoneLabel}</span>
                 <bdi dir="ltr">{details.phone}</bdi>
               </span>
             </a>

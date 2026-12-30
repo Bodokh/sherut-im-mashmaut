@@ -13,7 +13,7 @@ export function Hero({ locale, dict }: { locale: Locale; dict: Dictionary }) {
     <section id="top" className={styles.hero} data-theme="dark">
       <div className={styles.film}>
         <HomeFilmPlayer
-          src="/media/home-film/sherut-im-mashmaut.da4289b5a150.mp4"
+          src="/media/home-film/sherut-im-mashmaut.b2bd9e22f3f5.mp4"
           poster={media.homeFilmPoster}
           title={t.watch}
           closeLabel={dict.videosPage.close}

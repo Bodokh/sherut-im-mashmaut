@@ -27,7 +27,8 @@ Each canonical page has an English equivalent under `/en/` using the same slug.
 ## Verified contact
 
 - Email: support@imashmaut.co.il
-- Phone and WhatsApp: +972-52-757-5290
+- Association office (phone and WhatsApp): +972-58-757-5290
+- Inquiries, donations and guidance (WhatsApp only): +972-55-307-0928
 - Service area: Israel
 
 ## Registered organization

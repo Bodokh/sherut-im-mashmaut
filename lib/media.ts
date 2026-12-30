@@ -19,6 +19,11 @@ export const media = {
   team: [
     "/images/team/odelia-kadmi.jpg",
   ],
+  speakers: {
+    hila: { image: "/images/team/hila-goldstein.jpg", imagePosition: "50% 15%" },
+    liron: { image: "/images/team/liron-peri.jpg", imagePosition: "50% 70%" },
+    tal: { image: "/images/team/tal-geller.jpg", imagePosition: "50% 17%" },
+  },
   danielBodokh: "/images/team/daniel-bodokh.webp",
   eranBodokh: "/images/team/eran-bodokh.jpg",
 

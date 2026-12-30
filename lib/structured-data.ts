@@ -14,20 +14,16 @@ import type {
 } from "schema-dts";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { contactPhoneInternational, socialLinks } from "@/lib/contact";
+import { contactLinks, contactPhoneInternational, socialLinks } from "@/lib/contact";
 import { organization } from "@/lib/organization";
 import { absoluteUrl, SITE_ORIGIN, type SiteRouteKey } from "@/lib/routes";
+import { teamMembers } from "@/lib/team";
 import { routeLabel } from "@/lib/seo";
 import { youtubeEmbedUrl, youtubeWatchUrl, type YouTubeVideo } from "@/lib/youtube";
 
 const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
 const LOGO_URL = `${SITE_ORIGIN}/images/logo-mark.png`;
-const TEAM_IMAGE_PATHS: Record<number, string> = {
-  0: "/images/team/daniel-bodokh.webp",
-  1: "/images/team/odelia-kadmi.jpg",
-  4: "/images/team/eran-bodokh.jpg",
-};
 
 function language(locale: Locale): string {
   return locale === "he" ? "he-IL" : "en-US";
@@ -68,21 +64,31 @@ function organizationNode(locale: Locale, dict: Dictionary): NGO {
       width: "512",
       height: "512",
     },
-    email: "support@imashmaut.co.il",
+    email: contactLinks.emailAddress,
     telephone: contactPhoneInternational,
     sameAs: [socialLinks.facebook, socialLinks.instagram, socialLinks.youtube, socialLinks.x],
     areaServed: {
       "@type": "Country",
       name: "Israel",
     },
-    contactPoint: {
-      "@type": "ContactPoint",
-      contactType: "general inquiries",
-      email: "support@imashmaut.co.il",
-      telephone: contactPhoneInternational,
-      areaServed: "IL",
-      availableLanguage: ["Hebrew", "English"],
-    },
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        contactType: dict.contact.details.phoneLabel,
+        email: contactLinks.emailAddress,
+        telephone: contactPhoneInternational,
+        url: contactLinks.officeWhatsapp,
+        areaServed: "IL",
+        availableLanguage: ["Hebrew", "English"],
+      },
+      {
+        "@type": "ContactPoint",
+        contactType: dict.contact.details.hotlineLabel,
+        url: contactLinks.whatsapp,
+        areaServed: "IL",
+        availableLanguage: ["Hebrew", "English"],
+      },
+    ],
   };
 }
 
@@ -247,33 +253,18 @@ export function teamPageGraph(locale: Locale, dict: Dictionary): Graph {
     isPartOf: { "@id": WEBSITE_ID },
     about: { "@id": ORGANIZATION_ID },
   };
-  const [odelia, hillel, roi, eshed] = dict.teamPage.members;
-  const people = [
-    { name: dict.teamPage.daniel.name, role: dict.teamPage.daniel.role, description: dict.teamPage.daniel.bio },
-    { name: odelia.name, role: odelia.role, description: odelia.bio },
-    { name: hillel.name, role: hillel.role, description: hillel.bio },
-    { name: roi.name, role: roi.role, description: roi.bio },
-    {
-      name: dict.teamPage.eran.name,
-      role: dict.teamPage.eran.role,
-      description: `${dict.teamPage.eran.bioExperience} ${dict.teamPage.eran.bioBeforeDevShift}${dict.teamPage.eran.devshiftName}${dict.teamPage.eran.bioBetweenCompanies}${dict.teamPage.eran.aiCraftersName}${dict.teamPage.eran.bioAfterCompanies}`,
-    },
-    { name: dict.teamPage.talia.name, role: dict.teamPage.talia.role, description: dict.teamPage.talia.bio },
-    { name: eshed.name, role: eshed.role, description: eshed.bio },
-  ].map(
-    ({ name, role, description }, index): Person => {
-      const imagePath = TEAM_IMAGE_PATHS[index];
-      return {
-        "@type": "Person",
-        "@id": `${url}#team-member-${index + 1}`,
-        name,
-        jobTitle: role,
-        description,
-        url: `${url}#team-member-${index + 1}`,
-        image: imagePath ? `${SITE_ORIGIN}${imagePath}` : undefined,
-        worksFor: { "@id": ORGANIZATION_ID },
-      };
-    },
+  const people = teamMembers(locale, dict.teamPage).map(
+    ({ id, name, role, bio, image, email }): Person => ({
+      "@type": "Person",
+      "@id": `${url}#${id}`,
+      name,
+      jobTitle: role,
+      description: bio,
+      url: `${url}#${id}`,
+      image: image ? `${SITE_ORIGIN}${image}` : undefined,
+      email,
+      worksFor: { "@id": ORGANIZATION_ID },
+    }),
   );
 
   return {

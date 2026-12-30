@@ -1,21 +1,14 @@
 import Link from "next/link";
+import { ContactNumbers } from "@/components/site/ContactNumbers";
 import { CopyEmail } from "@/components/site/CopyEmail";
 import { SocialLinks } from "@/components/site/SocialLinks";
 import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
 import { Section } from "@/components/ui/Section";
-import { communityLinks, contactLinks } from "@/lib/contact";
+import { communityLinks } from "@/lib/contact";
 import { localizedPath } from "@/lib/routes";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import styles from "./Contact.module.css";
-
-function PhoneIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-      <path d="M5 4.5C5 3.7 5.7 3 6.5 3h2.1c.7 0 1.3.5 1.5 1.2l.8 2.9a1.5 1.5 0 0 1-.6 1.6l-1.3 1a12.6 12.6 0 0 0 5.3 5.3l1-1.3a1.5 1.5 0 0 1 1.6-.6l2.9.8c.7.2 1.2.8 1.2 1.5v2.1c0 .8-.7 1.5-1.5 1.5H18C10.8 19 5 13.2 5 6V4.5Z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 export function Contact({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   const t = dict.contact;
@@ -34,16 +27,9 @@ export function Contact({ locale, dict }: { locale: Locale; dict: Dictionary }) 
           <h2>{t.title}</h2>
           <p className={styles.lead}>{t.lead}</p>
           <p className={styles.disclaimer}>{dict.support.disclaimer}</p>
-          <div className={styles.direct}>
-            <a href={contactLinks.whatsapp} target="_blank" rel="noopener noreferrer" className={styles.whatsapp}>
-              <WhatsAppIcon className={styles.icon} />
-              {t.whatsappCta}
-            </a>
-            <a href={contactLinks.phone} className={styles.phone}>
-              <PhoneIcon className={styles.icon} />
-              <span>{t.callCta}<bdi dir="ltr">{d.phone}</bdi></span>
-            </a>
-          </div>
+          <dl className={styles.direct}>
+            <ContactNumbers details={d} />
+          </dl>
         </div>
 
         <div className={styles.invitation}>

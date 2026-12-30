@@ -5,7 +5,6 @@ export const enLegal: LegalDictionary = {
   contentsLabel: "On this page",
   relatedLabel: "Related information",
   contactLinkLabel: "All contact options",
-  phoneLabel: "Phone",
   privacyNotice: "Providing information to Service with Meaning (Israeli nonprofit 580843829) is voluntary and allows us to handle your enquiry and contact you. A name, email address and message are needed to submit this form. Your enquiry is emailed to our team through Resend. Our privacy policy explains how we use information and your rights to access and correct it.",
   privacyLinkLabel: "Read our privacy policy",
   pages: {

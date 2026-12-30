@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/Button";
+import { ContactNumbers } from "@/components/site/ContactNumbers";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { contactLinks } from "@/lib/contact";
@@ -26,7 +27,6 @@ function rows(locale: Locale, dict: Dictionary): Row[] {
     { label: org.labels.activityField, value: org.activityField },
     { label: org.labels.address, value: formatPostalAddress(org.address), isAddress: true },
     { label: org.labels.email, value: dict.contact.details.email, href: contactLinks.email, dir: "ltr" },
-    { label: org.labels.phone, value: dict.contact.details.phone, href: contactLinks.phone, dir: "ltr" },
     { label: org.labels.website, value: organization.websiteLabel, href: localizedPath(locale, "home"), dir: "ltr" },
   ];
 }
@@ -70,6 +70,7 @@ export function OrganizationDetails({
             </dd>
           </div>
         ))}
+        <ContactNumbers details={dict.contact.details} className="py-3 text-ink-950 [&>dt]:font-semibold [&>dt]:text-ink-500" />
       </dl>
       <div className="mt-6 flex flex-col gap-3">
         <Button href={organization.certificatePath} external arrow>

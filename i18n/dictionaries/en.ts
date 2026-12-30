@@ -1,4 +1,4 @@
-import { contactPhone } from "@/lib/contact";
+import { contactPhone, inquiriesWhatsApp } from "@/lib/contact";
 import type { Partner, Testimonial } from "../dictionaries";
 import type { Dictionary } from "./he";
 
@@ -154,7 +154,7 @@ export const en: Dictionary = {
     ctaPrimary: "Invite a lecture",
     ctaSecondary: "Our story",
     watch: "Watch the film",
-    watchNote: "29 seconds",
+    watchNote: "56 seconds",
     player: {
       play: "Play",
       pause: "Pause",
@@ -364,7 +364,6 @@ export const en: Dictionary = {
     title: "Talk to us",
     lead: "The simplest way: a WhatsApp message or a phone call. We're here for any question.",
     whatsappCta: "Message us on WhatsApp",
-    callCta: "Give us a call",
     groupsTitle: "Our WhatsApp groups",
     groups: {
       educators: "Educators group",
@@ -400,9 +399,11 @@ export const en: Dictionary = {
     details: {
       emailLabel: "Email",
       email: "support@imashmaut.co.il",
-      phoneLabel: "Phone",
+      phoneLabel: "Association office",
       phone: contactPhone,
       whatsappLabel: "WhatsApp",
+      hotlineLabel: "Inquiries and donations – WhatsApp",
+      hotline: inquiriesWhatsApp,
       hoursLabel: "Hours",
       hours: "Sun–Thu · 9:00–18:00",
     },
@@ -423,6 +424,7 @@ export const en: Dictionary = {
   },
 
   lecturesPage: {
+    gefenNotice: "Coming soon to GEFEN",
     kicker: "A gathering that starts a conversation",
     title: "Lectures for meaningful service",
     lead: "Service with Meaning lectures connect real stories from the field with questions of identity, values, responsibility and calling in a direct, human and respectful voice.",
@@ -649,7 +651,6 @@ export const en: Dictionary = {
       activityField: "Field of activity",
       address: "Registered address",
       email: "Email",
-      phone: "Phone",
       website: "Official website",
     },
     registrationDate: "10 July 2026",
@@ -763,9 +764,15 @@ export const en: Dictionary = {
   },
 
   teamPage: {
-    kicker: "Who we are",
-    title: "Our leadership, lecturers and mentors",
-    lead: "The team behind Service with Meaning: leadership, lecturers and mentors bringing personal story, honesty and simplicity to every gathering.",
+    title: "Our team and speakers",
+    lead: "Meet the mentors who guide young women through service, the speakers who visit schools and the team behind the nonprofit.",
+    office: "Via our office",
+    lecturer: "Speaker",
+    arava: {
+      name: "Arava Gottlieb",
+      role: "Head of National Service",
+      bio: "Leads mentoring and guidance for young women in national service.",
+    },
     members: [
       {
         name: "Adv. Odelia Kadmi",
@@ -781,13 +788,11 @@ export const en: Dictionary = {
         name: "Roi Kfir",
         role: "Content & Research Lead",
         bio: "26, from Ma'ale Efrayim. A student of philosophy, economics and political science. Activist.",
-        anonymousAvatar: true,
       },
       {
         name: "Eshed Fenster",
-        role: "Advisor – IDF roles",
+        role: "Head of Military Service",
         bio: "Expert in counselling, specializing in advising on IDF roles. Served several years in a classified role in the army.",
-        anonymousAvatar: true,
       },
     ],
     daniel: {

@@ -203,7 +203,8 @@ for (const { locale, route, path, slug } of pages) {
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? "";
     assert(visibleMainWordCount(html) >= 300, `${path}: legal content is incomplete`);
     assert(!/TODO|TBD|PLACEHOLDER|lorem ipsum|להשלמה|יעודכן בהמשך/i.test(main), `${path}: unfinished legal copy`);
-    assert(tags(main, "time").some((tag) => attr(tag, "datetime") === "2026-10-27"), `${path}: missing policy update date`);
+    const policyDate = route === "privacy" ? "2026-12-20" : "2026-10-27";
+    assert(tags(main, "time").some((tag) => attr(tag, "datetime") === policyDate), `${path}: missing policy update date`);
     if (route === "privacy") {
       assert(main.includes('href="mailto:privacy@imashmaut.co.il"'), `${path}: incorrect privacy contact`);
     }

@@ -47,41 +47,15 @@
   margin-top: 2rem;
 }
 
-.whatsapp,
-.phone {
-  display: inline-flex;
-  min-height: 3.5rem;
-  align-items: center;
-  gap: .9rem;
-  font-size: .95rem;
-  font-weight: 500;
-}
-
-.whatsapp {
-  padding: .85rem 1.4rem;
+.direct dt { color: #526a77; margin-block-end: .5rem; }
+.direct bdi { font-size: 1.1rem; }
+.direct > div:last-child a {
+  padding-inline: 1.4rem;
   background: #173a36;
   color: #fff;
-  transition: background-color 180ms ease, transform 180ms ease;
+  transition: background-color 180ms ease;
 }
 
-.phone {
-  color: #173547;
-}
-
-.phone span {
-  display: flex;
-  flex-direction: column;
-  gap: .1rem;
-  font-size: .8rem;
-}
-
-.phone bdi {
-  font-size: 1.1rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.icon { width: 1.4rem; height: 1.4rem; flex: none; }
 .smallIcon { width: 1rem; height: 1rem; flex: none; }
 
 .invitation {
@@ -158,11 +132,10 @@
 .socialLinks a { width: 2.5rem; height: 2.75rem; border: 0; border-radius: 0; background: transparent; color: #173547; }
 
 @media (hover: hover) and (pointer: fine) {
-  .whatsapp:hover { background: #285a4e; }
+  .direct > div:last-child a:hover { background: #285a4e; }
   .inviteCta:hover .arrowCircle { background: #d9e6e7; transform: translateX(3px); }
   :global([dir="rtl"]) .inviteCta:hover .arrowCircle { transform: translateX(-3px); }
   .community a:hover { color: #33705f; }
-  .phone:hover bdi { text-decoration: underline; text-underline-offset: .2em; }
 }
 
 @media (max-width: 1000px) {
@@ -181,7 +154,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .whatsapp, .arrowCircle, .community a { transition: none; }
+  .direct > div:last-child a, .arrowCircle, .community a { transition: none; }
   .inviteCta:hover .arrowCircle,
   :global([dir="rtl"]) .inviteCta:hover .arrowCircle { transform: none; }
 }

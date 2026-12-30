@@ -1,6 +1,6 @@
 // Hebrew, primary language. This object defines the shape of the dictionary.
 
-import { contactPhone } from "@/lib/contact";
+import { contactPhone, inquiriesWhatsApp } from "@/lib/contact";
 import type { Partner, Testimonial } from "../dictionaries";
 
 export const he = {
@@ -154,7 +154,7 @@ export const he = {
     ctaPrimary: "להזמין הרצאה",
     ctaSecondary: "הסיפור שלנו",
     watch: "צפו בסרטון",
-    watchNote: "29 שניות",
+    watchNote: "56 שניות",
     player: {
       play: "נגן",
       pause: "השהה",
@@ -385,7 +385,6 @@ export const he = {
     title: "דברו איתנו",
     lead: "הכי פשוט: הודעת וואטסאפ או שיחת טלפון. אנחנו כאן לכל שאלה.",
     whatsappCta: "לכתוב לנו בוואטסאפ",
-    callCta: "להתקשר אלינו",
     groupsTitle: "קבוצות הוואטסאפ שלנו",
     groups: {
       educators: "קבוצת נשות חינוך",
@@ -421,9 +420,11 @@ export const he = {
     details: {
       emailLabel: "דוא״ל",
       email: "support@imashmaut.co.il",
-      phoneLabel: "טלפון",
+      phoneLabel: "משרדי העמותה",
       phone: contactPhone,
       whatsappLabel: "וואטסאפ",
+      hotlineLabel: "מוקד פניות ותרומות – וואטסאפ",
+      hotline: inquiriesWhatsApp,
       hoursLabel: "שעות מענה",
       hours: "א׳–ה׳ · 9:00–18:00",
     },
@@ -444,6 +445,7 @@ export const he = {
   },
 
   lecturesPage: {
+    gefenNotice: "בקרוב בגפ״ן",
     kicker: "מפגש שמתחיל שיחה",
     title: "הרצאות לקראת שירות משמעותי",
     lead: "הרצאות של שירות עם משמעות מחברות בין סיפורים אמיתיים מהשטח לבין שאלות של זהות, ערכים, אחריות ושליחות, בשפה ישירה, אנושית ומכבדת.",
@@ -670,7 +672,6 @@ export const he = {
       activityField: "תחום פעילות",
       address: "כתובת רשומה",
       email: "דוא״ל",
-      phone: "טלפון",
       website: "אתר רשמי",
     },
     registrationDate: "10 ביולי 2026 (כ״ה בתמוז התשפ״ו)",
@@ -784,9 +785,15 @@ export const he = {
   },
 
   teamPage: {
-    kicker: "אנחנו",
-    title: "הצוות, המרצות והמלווים שלנו",
-    lead: "הצוות שמאחורי 'שירות עם משמעות': הנהלה, מרצות ומלווים שמביאים סיפור אישי, אמת ופשטות לכל מפגש.",
+    title: "הצוות והמרצות שלנו",
+    lead: "הכירו את מי שמלוות את הצעירות, את המרצות שמגיעות לבתי הספר ואת הצוות שמאחורי העמותה.",
+    office: "דרך המשרד",
+    lecturer: "מרצה",
+    arava: {
+      name: "ערבה גוטליב",
+      role: "ראש תחום שירות לאומי",
+      bio: "אחראית על הליווי והייעוץ לצעירות בתחום השירות הלאומי.",
+    },
     members: [
       {
         name: "עו״ד אודליה קדמי",
@@ -802,13 +809,11 @@ export const he = {
         name: "רועי כפיר",
         role: "אחראי תוכן ומחקר",
         bio: "בן 26, ממעלה אפרים. סטודנט לפילוסופיה, כלכלה ומדעי המדינה. אקטיביסט.",
-        anonymousAvatar: true,
       },
       {
         name: "אשד פנסטר",
-        role: "יועצת – תפקידים בצבא",
+        role: "ראש תחום שירות צבאי",
         bio: "מומחית בייעוץ, מתמחה בייעוץ בנושא תפקידים בצה״ל. שירתה כמה שנים בתפקיד מסווג בצבא.",
-        anonymousAvatar: true,
       },
     ],
     daniel: {

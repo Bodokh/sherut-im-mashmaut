@@ -24,7 +24,6 @@ export type LegalDictionary = {
   contentsLabel: string;
   relatedLabel: string;
   contactLinkLabel: string;
-  phoneLabel: string;
   privacyNotice: string;
   privacyLinkLabel: string;
   pages: Record<LegalRouteKey, LegalPageContent>;

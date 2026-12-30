@@ -4,6 +4,7 @@ import Link from "next/link";
 import devshiftLogo from "@/assets/devshift-logo.svg";
 import { Logo } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
+import { ContactNumbers } from "@/components/site/ContactNumbers";
 import { SocialLinks } from "@/components/site/SocialLinks";
 import { contactLinks, donationLink } from "@/lib/contact";
 import { provider } from "@/lib/newsletter/provider";
@@ -66,17 +67,13 @@ export function Footer({ locale, dict }: { locale: Locale; dict: Dictionary }) {
             <h2 className="text-sm font-semibold text-brand-300">
               {dict.footer.contactTitle}
             </h2>
-            <ul className="mt-4 space-y-2.5 text-brand-100">
-              <li dir="ltr" className="text-start">
-                {dict.contact.details.email}
-              </li>
-              <li>
-                <a className="transition-colors hover:text-white" href={contactLinks.phone} dir="ltr">
-                  {dict.contact.details.phone}
-                </a>
-              </li>
-              <li className="text-brand-200">{dict.contact.details.hours}</li>
-            </ul>
+            <a className="mt-2 inline-flex min-h-11 items-center hover:underline" href={contactLinks.email}>
+              <bdi dir="ltr">{dict.contact.details.email}</bdi>
+            </a>
+            <dl className="mt-2 space-y-2.5 text-brand-100">
+              <ContactNumbers details={dict.contact.details} />
+            </dl>
+            <p className="mt-2">{dict.contact.details.hours}</p>
 
             <h2 className="mt-7 text-sm font-semibold text-brand-300">
               {dict.footer.followTitle}

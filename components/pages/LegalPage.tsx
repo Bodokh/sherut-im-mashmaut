@@ -71,7 +71,7 @@ export function LegalPage({ locale, route }: { locale: Locale; route: LegalRoute
                 <p>{copy.contactIntro}</p>
                 <address>
                   <a href={emailHref} dir="ltr">{email}</a>
-                  <p>{legal.phoneLabel}{": "}<a href={contactLinks.phone}><bdi dir="ltr">{dict.contact.details.phone}</bdi></a></p>
+                  <p>{dict.contact.details.phoneLabel}{": "}<a href={contactLinks.phone}><bdi dir="ltr">{dict.contact.details.phone}</bdi></a></p>
                 </address>
                 <Link href={localizedPath(locale, "contact")} className={styles.contactCta}>
                   {legal.contactLinkLabel}

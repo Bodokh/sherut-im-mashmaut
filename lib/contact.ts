@@ -1,14 +1,13 @@
 const SUPPORT_EMAIL = "support@imashmaut.co.il";
 const PRIVACY_EMAIL = "privacy@imashmaut.co.il";
-const WHATSAPP_NUMBER = "972527575290";
 
-export const contactPhone = "073-367-9000";
-export const contactPhoneInternational = `+972${contactPhone.slice(1).replaceAll("-", "")}`;
-
-function whatsappHref(text?: string) {
-  if (!text) return `https://wa.me/${WHATSAPP_NUMBER}`;
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+function internationalDigits(phone: string) {
+  return `972${phone.slice(1).replaceAll("-", "")}`;
 }
+
+export const contactPhone = "058-757-5290";
+export const contactPhoneInternational = `+${internationalDigits(contactPhone)}`;
+export const inquiriesWhatsApp = "055-307-0928";
 
 export const contactLinks = {
   emailAddress: SUPPORT_EMAIL,
@@ -16,7 +15,8 @@ export const contactLinks = {
   privacyEmailAddress: PRIVACY_EMAIL,
   privacyEmail: `mailto:${PRIVACY_EMAIL}`,
   phone: `tel:${contactPhoneInternational}`,
-  whatsapp: whatsappHref(),
+  officeWhatsapp: `https://wa.me/${internationalDigits(contactPhone)}`,
+  whatsapp: `https://wa.me/${internationalDigits(inquiriesWhatsApp)}`,
 } as const;
 
 export const communityLinks = {

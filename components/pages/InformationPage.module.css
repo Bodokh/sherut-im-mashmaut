@@ -1,5 +1,23 @@
 .page { padding-top: var(--header-h); background: #fff; color: #173547; }
 .opening { position: relative; isolation: isolate; overflow: clip; background: #102d40; }
+.gefenNotice {
+  position: absolute;
+  inset-block-start: 1.5rem;
+  inset-inline-end: var(--gutter);
+  max-width: calc(100% - 2 * var(--gutter));
+  padding: .75rem 1.4rem;
+  border-radius: 2rem;
+  border-end-start-radius: .35rem;
+  background: #ffdf42;
+  color: #102d40;
+  box-shadow: 0 .4rem 1.25rem #102d4040;
+  font-size: clamp(1.125rem, 2vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.3;
+  transform: rotate(4deg);
+  pointer-events: none;
+}
+:global([dir="rtl"]) .gefenNotice { transform: rotate(-4deg); }
 .getInvolved .opening > section { background: transparent; }
 .partnershipRoad { position: absolute; z-index: 0; inset-inline-end: -13%; top: -25%; width: 65%; height: 140%; opacity: .18; pointer-events: none; }
 :global([dir="rtl"]) .partnershipRoad { transform: scaleX(-1); }
@@ -67,6 +85,7 @@
   .guidance .programs > li:nth-child(3) { margin-inline-start: 6rem; }
 }
 @media (max-width: 760px) {
+  .gefenNotice { inset-block-start: 5rem; }
   .highlights { padding-block: 2rem; }
   .highlightsInner, .answerOpening, .programs, .questionLayout, .invitationInner { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .highlights h2 { max-width: none; font-size: 1.5rem; }

@@ -13,6 +13,7 @@ import { Section } from "@/components/ui/Section";
 import { ContactForm } from "@/components/forms/ContactForm";
 import { PrivacyNotice } from "@/components/forms/PrivacyNotice";
 import { SocialLinks } from "@/components/site/SocialLinks";
+import { ContactNumbers } from "@/components/site/ContactNumbers";
 import { WhatsAppIcon } from "@/components/site/WhatsAppIcon";
 import { communityLinks, contactLinks } from "@/lib/contact";
 import { media } from "@/lib/media";
@@ -32,21 +33,6 @@ function Arrow({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
       <path d="M4 12h16m-6-6 6 6-6 6" />
     </svg>
-  );
-}
-
-function DetailRow({ label, value, href, external, ltr }: {
-  label: string; value: string; href: string; external?: boolean; ltr?: boolean;
-}) {
-  return (
-    <div className={styles.detail}>
-      <dt>{label}</dt>
-      <dd>
-        <a href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
-          {ltr ? <bdi dir="ltr">{value}</bdi> : value}
-        </a>
-      </dd>
-    </div>
   );
 }
 
@@ -83,9 +69,11 @@ export default async function ContactPage({ params }: { params: Promise<{ locale
               </div>
               <h2 id="contact-directory-title">{t.detailsTitle}</h2>
               <dl className={styles.details}>
-                <DetailRow label={d.emailLabel} value={d.email} href={`mailto:${d.email}`} ltr />
-                <DetailRow label={d.whatsappLabel} value={dict.contact.whatsappCta} href={contactLinks.whatsapp} external />
-                <DetailRow label={d.phoneLabel} value={d.phone} href={contactLinks.phone} ltr />
+                <ContactNumbers details={d} className={`${styles.detail} ${styles.wide}`} />
+                <div className={`${styles.detail} ${styles.wide}`}>
+                  <dt>{d.emailLabel}</dt>
+                  <dd><a href={contactLinks.email}><bdi dir="ltr">{d.email}</bdi></a></dd>
+                </div>
                 <div className={`${styles.detail} ${styles.wide}`}>
                   <dt>{dict.contact.groupsTitle}</dt>
                   <dd className={styles.groups}>
