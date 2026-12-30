@@ -28,6 +28,12 @@ Each canonical page has an English equivalent under `/en/` using the same slug.
 
 - Email: support@imashmaut.co.il
 - Association office (phone and WhatsApp): +972-58-757-5290
+- Switchboard (phone): +972-73-214-6400
+  1. Urgent inquiries
+  2. Halachic questions
+  3. Information and personal guidance
+  4. Lectures and activities for educational institutions
+  5. Administration, volunteering, partnerships and general inquiries
 - Inquiries, donations and guidance (WhatsApp only): +972-55-307-0928
 - Service area: Israel
 

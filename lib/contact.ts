@@ -7,6 +7,8 @@ function internationalDigits(phone: string) {
 
 export const contactPhone = "058-757-5290";
 export const contactPhoneInternational = `+${internationalDigits(contactPhone)}`;
+export const switchboardPhone = "073-214-6400";
+export const switchboardPhoneInternational = `+${internationalDigits(switchboardPhone)}`;
 export const inquiriesWhatsApp = "055-307-0928";
 
 export const contactLinks = {
@@ -16,6 +18,7 @@ export const contactLinks = {
   privacyEmailAddress: PRIVACY_EMAIL,
   privacyEmail: `mailto:${PRIVACY_EMAIL}`,
   phone: `tel:${contactPhoneInternational}`,
+  switchboard: `tel:${switchboardPhoneInternational}`,
   officeWhatsapp: `https://wa.me/${internationalDigits(contactPhone)}`,
   whatsapp: `https://wa.me/${internationalDigits(inquiriesWhatsApp)}`,
 } as const;

@@ -1,6 +1,6 @@
 // Hebrew, primary language. This object defines the shape of the dictionary.
 
-import { contactPhone, inquiriesWhatsApp } from "@/lib/contact";
+import { contactPhone, inquiriesWhatsApp, switchboardPhone } from "@/lib/contact";
 import type { Partner, Testimonial } from "../dictionaries";
 
 export const he = {
@@ -422,6 +422,15 @@ export const he = {
       email: "support@imashmaut.co.il",
       phoneLabel: "משרדי העמותה",
       phone: contactPhone,
+      switchboardLabel: "מרכזיית העמותה",
+      switchboard: switchboardPhone,
+      switchboardOptions: [
+        { label: "פניות דחופות", description: "מענה מיידי" },
+        { label: "מוקד הלכתי", description: "שאלות הלכתיות" },
+        { label: "מידע והכוונה", description: "ייעוץ וליווי אישי לשירות" },
+        { label: "מוסדות חינוך", description: "תיאום הרצאות ופעילויות" },
+        { label: "הנהלה", description: "התנדבות, שיתופי פעולה ופניות כלליות" },
+      ],
       whatsappLabel: "וואטסאפ",
       hotlineLabel: "מוקד פניות ותרומות – וואטסאפ",
       hotline: inquiriesWhatsApp,

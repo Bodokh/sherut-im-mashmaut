@@ -1,4 +1,4 @@
-import { contactPhone, inquiriesWhatsApp } from "@/lib/contact";
+import { contactPhone, inquiriesWhatsApp, switchboardPhone } from "@/lib/contact";
 import type { Partner, Testimonial } from "../dictionaries";
 import type { Dictionary } from "./he";
 
@@ -401,6 +401,15 @@ export const en: Dictionary = {
       email: "support@imashmaut.co.il",
       phoneLabel: "Association office",
       phone: contactPhone,
+      switchboardLabel: "Association switchboard",
+      switchboard: switchboardPhone,
+      switchboardOptions: [
+        { label: "Urgent inquiries", description: "Immediate response" },
+        { label: "Halachic hotline", description: "Questions about Jewish law" },
+        { label: "Information and guidance", description: "Personal advice and support for service" },
+        { label: "Educational institutions", description: "Book lectures and activities" },
+        { label: "Administration", description: "Volunteering, partnerships and general inquiries" },
+      ],
       whatsappLabel: "WhatsApp",
       hotlineLabel: "Inquiries and donations – WhatsApp",
       hotline: inquiriesWhatsApp,

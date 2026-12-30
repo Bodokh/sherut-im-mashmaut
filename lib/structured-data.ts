@@ -14,7 +14,7 @@ import type {
 } from "schema-dts";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { contactLinks, contactPhoneInternational, socialLinks } from "@/lib/contact";
+import { contactLinks, contactPhoneInternational, socialLinks, switchboardPhoneInternational } from "@/lib/contact";
 import { organization } from "@/lib/organization";
 import { absoluteUrl, SITE_ORIGIN, type SiteRouteKey } from "@/lib/routes";
 import { teamMembers } from "@/lib/team";
@@ -80,6 +80,12 @@ function organizationNode(locale: Locale, dict: Dictionary): NGO {
         url: contactLinks.officeWhatsapp,
         areaServed: "IL",
         availableLanguage: ["Hebrew", "English"],
+      },
+      {
+        "@type": "ContactPoint",
+        contactType: dict.contact.details.switchboardLabel,
+        telephone: switchboardPhoneInternational,
+        areaServed: "IL",
       },
       {
         "@type": "ContactPoint",

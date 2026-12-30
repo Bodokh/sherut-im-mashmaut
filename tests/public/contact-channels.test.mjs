@@ -29,6 +29,25 @@ test("the office accepts calls and WhatsApp, while general inquiries go to the W
   }
 });
 
+test("the switchboard lists all five options in dialing order and accepts calls only", () => {
+  assert.equal(contactLinks.switchboard, "tel:+972732146400");
+  const menus = {
+    he: ["פניות דחופות", "מוקד הלכתי", "מידע והכוונה", "מוסדות חינוך", "הנהלה"],
+    en: ["Urgent inquiries", "Halachic hotline", "Information and guidance", "Educational institutions", "Administration"],
+  };
+  for (const [locale, labels] of Object.entries(menus)) {
+    const dict = getDictionary(locale);
+    const details = dict.contact.details;
+    assert.equal(details.switchboard, "073-214-6400");
+    assert.deepEqual(details.switchboardOptions.map(option => option.label), labels);
+    assert.ok(details.switchboardOptions.every(option => option.description.trim()));
+    const org = contactPageGraph(locale, dict)["@graph"].find(node => node["@type"] === "NGO");
+    const point = org.contactPoint.find(point => point.telephone === contactLinks.switchboard.slice(4));
+    assert.equal(point.contactType, details.switchboardLabel);
+    assert.equal(point.url, undefined);
+  }
+});
+
 test("public flyer and contact reference use the same destinations as the site", () => {
   const flyers = readFileSync(new URL("../../public/flyers/index.html", import.meta.url), "utf8");
   const reference = readFileSync(new URL("../../public/llms.txt", import.meta.url), "utf8");
@@ -40,5 +59,6 @@ test("public flyer and contact reference use the same destinations as the site",
     assert.ok(poster.includes(getDictionary("he").contact.details.phone));
   }
   assert.ok(reference.includes("+972-58-757-5290"));
+  assert.ok(reference.includes("+972-73-214-6400"));
   assert.ok(reference.includes("+972-55-307-0928"));
 });
