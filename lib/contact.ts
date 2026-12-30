@@ -11,6 +11,7 @@ export const inquiriesWhatsApp = "055-307-0928";
 
 export const contactLinks = {
   emailAddress: SUPPORT_EMAIL,
+  officeEmailAddress: "office@imashmaut.co.il",
   email: `mailto:${SUPPORT_EMAIL}`,
   privacyEmailAddress: PRIVACY_EMAIL,
   privacyEmail: `mailto:${PRIVACY_EMAIL}`,

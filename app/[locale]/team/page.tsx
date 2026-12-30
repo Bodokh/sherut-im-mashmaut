@@ -127,14 +127,14 @@ export default async function TeamPage({
                   <p className={styles.bio}>{name === t.eran.name ? <EranBio copy={t.eran} /> : bio}</p>
                   <a
                     className={styles.email}
-                    href={email ? `mailto:${email}` : `${contactLinks.email}?subject=${encodeURIComponent(name)}`}
+                    href={email ? `mailto:${email}` : `mailto:${contactLinks.officeEmailAddress}?subject=${encodeURIComponent(name)}`}
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                       <rect x="2" y="5" width="20" height="14" rx="2" />
                       <path d="m3 6 9 7 9-7" />
                     </svg>
                     {!email && <span>{t.office}</span>}
-                    <bdi dir="ltr">{email ?? contactLinks.emailAddress}</bdi>
+                    <bdi dir="ltr">{email ?? contactLinks.officeEmailAddress}</bdi>
                     <span className="sr-only"> · {name}</span>
                   </a>
                   {lecture && <LectureDetails locale={locale} lecture={lecture} />}

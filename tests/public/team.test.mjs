@@ -27,6 +27,11 @@ for (const locale of ["he", "en"]) {
         assert.ok(person.image.endsWith(member.image));
       }
     }
+    const leadEmails = members.filter(m => m.serviceLead).map(m => [m.name, m.email]);
+    assert.deepEqual(Object.fromEntries(leadEmails), {
+      [locale === "he" ? "אשד פנסטר" : "Eshed Fenster"]: "eshed@imashmaut.co.il",
+      [locale === "he" ? "ערבה גוטליב" : "Arava Gottlieb"]: "aravalgot@imashmaut.co.il",
+    });
     const speakers = members.filter(m => m.lecture);
     assert.equal(speakers.length, 4);
     assert.equal(new Set(speakers.map(m => m.image)).size, 4);
