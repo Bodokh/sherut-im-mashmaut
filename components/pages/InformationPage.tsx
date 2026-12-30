@@ -2,6 +2,7 @@ import type { Graph } from "schema-dts";
 import { Header, buildHeaderCopy } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { RelatedLinks } from "@/components/site/RelatedLinks";
+import { TeamProfiles } from "@/components/site/TeamProfiles";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { MentoringJoinForm } from "@/components/forms/MentoringJoinForm";
 import { Button } from "@/components/ui/Button";
@@ -53,6 +54,9 @@ export function InformationPage({ locale, dict, route, copy, graph, related }: {
         <PublicPageHero locale={locale} route={route} dict={dict} kicker={copy.kicker} title={copy.title} lead={copy.lead} image={image} imagePosition={route === "guidance" ? "center 58%" : "center 38%"}>
           {route === "lectures" ? <p className={styles.gefenNotice}>{dict.lecturesPage.gefenNotice}</p> : null}
           <Button href={contactHref} variant="white" size="lg" arrow>{copy.cta}</Button>
+          {route === "lectures" && (
+            <Button href="#lecturers" variant="outlineLight" size="lg">{dict.lecturesPage.speakersLink}</Button>
+          )}
         </PublicPageHero>
       </div>
 
@@ -65,6 +69,13 @@ export function InformationPage({ locale, dict, route, copy, graph, related }: {
           </li>)}</ul>
         </div>
       </section>
+
+      {route === "lectures" && (
+        <Section id="lecturers" className={styles.lecturers}>
+          <h2 className={styles.sectionTitle}>{dict.lecturesPage.speakersTitle}</h2>
+          <TeamProfiles locale={locale} copy={dict.teamPage} view="lectures" />
+        </Section>
+      )}
 
       <Section className={styles.answer}>
         <div className={styles.answerOpening}>

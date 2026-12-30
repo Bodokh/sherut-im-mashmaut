@@ -124,7 +124,7 @@ export const en: Dictionary = {
     support: "Support",
     contact: "Contact",
     donate: "Donate",
-    lectures: "Lectures",
+    lectures: "Lectures & Speakers",
     guidance: "Guidance",
     getInvolved: "Donate & Partner",
     videos: "Videos",
@@ -433,6 +433,8 @@ export const en: Dictionary = {
   },
 
   lecturesPage: {
+    speakersLink: "Meet the speakers",
+    speakersTitle: "Our speakers",
     gefenNotice: "Coming soon to GEFEN",
     kicker: "A gathering that starts a conversation",
     title: "Lectures for meaningful service",

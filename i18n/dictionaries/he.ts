@@ -124,7 +124,7 @@ export const he = {
     support: "ליווי וסיוע",
     contact: "צור קשר",
     donate: "לתרומה",
-    lectures: "הרצאות",
+    lectures: "הרצאות ומרצות",
     guidance: "ליווי והכוונה",
     getInvolved: "תרומה ושותפות",
     videos: "סרטונים",
@@ -454,6 +454,8 @@ export const he = {
   },
 
   lecturesPage: {
+    speakersLink: "הכירו את המרצות",
+    speakersTitle: "המרצות שלנו",
     gefenNotice: "בקרוב בגפ״ן",
     kicker: "מפגש שמתחיל שיחה",
     title: "הרצאות לקראת שירות משמעותי",

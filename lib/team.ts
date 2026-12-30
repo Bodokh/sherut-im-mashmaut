@@ -22,16 +22,7 @@ export function teamMembers(locale: Locale, t: Dictionary["teamPage"]): TeamMemb
 
   // Keep existing profile URLs stable even when cards move in the grid.
   return [
-    { id: "team-member-1", ...t.daniel, image: media.danielBodokh, email: "daniel@imashmaut.co.il" },
     { id: "team-member-2", ...odelia, image: media.team[0], lecture: speakers.odelia },
-    {
-      id: "team-member-5",
-      name: eran.name,
-      role: eran.role,
-      bio: `${eran.bioExperience} ${eran.bioBeforeDevShift}${eran.devshiftName}${eran.bioAfterDevShift}`,
-      image: media.eranBodokh,
-      email: "eran@imashmaut.co.il",
-    },
     ...(["hila", "liron", "tal"] as const).map((key) => ({
       id: `team-member-${key}`,
       name: speakers[key].name,
@@ -43,7 +34,16 @@ export function teamMembers(locale: Locale, t: Dictionary["teamPage"]): TeamMemb
     { id: "team-member-7", ...eshed, serviceLead: true, email: "eshed@imashmaut.co.il" },
     { id: "team-member-arava", ...t.arava, serviceLead: true, email: "aravalgot@imashmaut.co.il" },
     { id: "team-member-3", ...hillel },
-    { id: "team-member-4", ...roi },
     { id: "team-member-6", ...t.talia },
+    { id: "team-member-4", ...roi },
+    { id: "team-member-1", ...t.daniel, image: media.danielBodokh, email: "daniel@imashmaut.co.il" },
+    {
+      id: "team-member-5",
+      name: eran.name,
+      role: eran.role,
+      bio: `${eran.bioExperience} ${eran.bioBeforeDevShift}${eran.devshiftName}${eran.bioAfterDevShift}`,
+      image: media.eranBodokh,
+      email: "eran@imashmaut.co.il",
+    },
   ];
 }

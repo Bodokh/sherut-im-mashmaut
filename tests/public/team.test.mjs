@@ -8,6 +8,18 @@ const { teamPageGraph } = await import("../../lib/structured-data.ts");
 const { teamMembers } = await import("../../lib/team.ts");
 
 for (const locale of ["he", "en"]) {
+  test(`${locale} shows the lecturers first and keeps Daniel and Eran last with their original profile links`, () => {
+    const copy = getDictionary(locale).teamPage;
+    const members = teamMembers(locale, copy);
+    const speakers = members.filter(member => member.lecture);
+    assert.deepEqual(members.slice(0, 4).map(m => m.id), speakers.map(m => m.id));
+    assert.deepEqual(members.slice(-3).map(({ id, name }) => [id, name]), [
+      ["team-member-4", copy.members[2].name],
+      ["team-member-1", copy.daniel.name],
+      ["team-member-5", copy.eran.name],
+    ]);
+  });
+
   test(`${locale} cards and search metadata agree on each person, image and public email`, () => {
     const dict = getDictionary(locale);
     const members = teamMembers(locale, dict.teamPage);

@@ -27,6 +27,8 @@
 .highlights ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2rem; }
 .highlights li { display: flex; align-items: center; gap: .75rem; color: #365462; font-size: .95rem; }
 .highlights svg { width: 1.3rem; height: 1.3rem; flex: none; color: #4b7568; }
+.lecturers { padding-block: clamp(3rem, 6vw, 6rem) 0; }
+.lecturers h2.sectionTitle { margin-block-end: clamp(1.75rem, 3vw, 3rem); }
 .answer { padding-block: clamp(4.5rem, 8vw, 8rem); }
 .answerOpening { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(2rem, 7vw, 7rem); align-items: start; }
 .answerOpening h2 { max-width: 16ch; color: #173547; font-size: clamp(2.4rem, 4.3vw, 4rem); font-weight: 400; }

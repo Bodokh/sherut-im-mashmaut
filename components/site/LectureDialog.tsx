@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import styles from "./team.module.css";
+import styles from "./TeamProfiles.module.css";
 
 export function LectureDialog({ speaker, title, titleLabel, detailsLabel, closeLabel, children }: {
   speaker: string;
