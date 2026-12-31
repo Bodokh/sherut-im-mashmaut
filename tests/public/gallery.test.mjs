@@ -4,7 +4,7 @@ import test from "node:test";
 import { galleryPhotos } from "../../lib/gallery.ts";
 
 test("the curated gallery has available photos, intrinsic sizes and descriptions in both languages", () => {
-  assert.equal(galleryPhotos.length, 8);
+  assert.equal(galleryPhotos.length, 12);
   assert.equal(new Set(galleryPhotos.map((photo) => photo.src)).size, galleryPhotos.length);
   for (const photo of galleryPhotos) {
     assert.match(photo.src, /^\/images\/gallery\/\d{2}\.webp$/);

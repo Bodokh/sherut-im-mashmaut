@@ -77,10 +77,10 @@ test("previous/next wrap while preserving the open modal and scroll lock", async
   view.button(labels.nextPhoto).props.onClick();
   await view.runtime.flush();
   assert.equal(view.image.props.src, galleryPhotos[0].src);
-  assert.match(view.status, /1\s*\/\s*8/);
+  assert.ok(view.status.startsWith(`${labels.photoLabel} 1 / ${galleryPhotos.length}`));
   view.button(labels.previousPhoto).props.onClick();
   await view.runtime.flush();
-  assert.equal(view.image.props.src, galleryPhotos[7].src);
+  assert.equal(view.image.props.src, galleryPhotos.at(-1).src);
   assert.equal(view.dialog.opens, 1);
   assert.equal(view.dialog.closes, 0);
   assert.equal(globalThis.document.documentElement.style.overflow, "hidden");
@@ -113,7 +113,7 @@ test("thumbnail selection updates the active photo and announced caption", async
   await view.runtime.flush();
   assert.equal(view.image.props.src, galleryPhotos[5].src);
   assert.ok(view.status.includes(galleryPhotos[5].alt.en));
-  assert.match(view.status, /6\s*\/\s*8/);
+  assert.ok(view.status.startsWith(`${labels.photoLabel} 6 / ${galleryPhotos.length}`));
   assert.equal(view.find((item) => item.props["aria-current"] === "true").props.className, "thumbnailButton");
   assert.equal(view.dialog.opens, 1);
 });

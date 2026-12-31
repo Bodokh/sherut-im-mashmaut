@@ -13,7 +13,7 @@ const lastModifiedByRoute: Record<SiteRouteKey, string> = {
   team: "2026-12-30",
   getInvolved: "2026-08-11",
   videos: "2026-09-24",
-  gallery: "2026-11-09",
+  gallery: "2026-12-31",
   faq: "2026-08-11",
   contact: "2026-12-30",
   ...LEGAL_UPDATED_DATE,

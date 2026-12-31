@@ -64,4 +64,32 @@ export const galleryPhotos: readonly GalleryPhoto[] = [
       en: "A side view of a woman speaking beside a lecture hall podium",
     },
   },
+  {
+    src: "/images/gallery/09.webp", width: 1200, height: 1600,
+    alt: {
+      he: "משתתפות יושבות בשורות מול המרצה באולם מקושט בסרטים כחולים וצהובים",
+      en: "Participants seated in rows facing the speaker under blue and yellow streamers",
+    },
+  },
+  {
+    src: "/images/gallery/10.webp", width: 1600, height: 1200,
+    alt: {
+      he: "משתתפות מתאספות סביב המרצה ליד הקלידים בקדמת האולם",
+      en: "Participants gathered around the speaker by the keyboard at the front of the hall",
+    },
+  },
+  {
+    src: "/images/gallery/11.webp", width: 1200, height: 1600,
+    alt: {
+      he: "המרצה פונה לקהל בידיים פרושות לצד השלט של שירות עם משמעות",
+      en: "The speaker gestures with open hands beside the Service with Meaning banner",
+    },
+  },
+  {
+    src: "/images/gallery/12.webp", width: 1200, height: 1600,
+    alt: {
+      he: "תקריב של המרצה משוחחת עם משתתפת וכוס בידה",
+      en: "A close-up of the speaker holding a cup as she talks with a participant",
+    },
+  },
 ];
