@@ -12,7 +12,13 @@ const fixture = "data:text/javascript," + encodeURIComponent(`
   export const getVerifiedIdentity = async () => state.identity;
   export class NewsletterAccessError extends Error {}
   export const after = callback => state.deferred.push(callback);
-  export const runSmsQueue = async () => { state.smsRuns++; if (state.smsFailure) throw state.smsFailure; };
+  export const runSmsQueue = async () => { state.smsRuns++; if (state.smsFailure) throw state.smsFailure; return state.processed; };
+  export const wakeScheduledJobs = async () => { state.wakes.push(state.runs); };
+  export const runWhenDue = async (job, run) => {
+    const { response, busy } = await run();
+    state.jobs.push([job, busy]);
+    return response;
+  };
   export const ORGANIZATION_ID = "fixture-org";
   export const flows = {
     run: async (org) => { state.flowRuns.push(org); if (state.flowFailure) throw state.flowFailure; },
@@ -25,6 +31,7 @@ const fixture = "data:text/javascript," + encodeURIComponent(`
   export const runNewsletterQueue = async () => {
     state.runs++;
     if (state.failure) throw state.failure;
+    return 0;
   };
   function record(operation) {
     return async (...args) => {
@@ -44,7 +51,7 @@ const stubs = new Set([
   "@/lib/mentoring/server/db", "@/lib/newsletter/studio-services",
   "@/lib/newsletter/forms", "@/lib/newsletter/mentoring-audiences",
   "next/server", "@/lib/mentoring/server/auth", "@/lib/newsletter/services",
-  "@/lib/newsletter/session", "@/lib/newsletter/store", "@/lib/newsletter/sms-services",
+  "@/lib/newsletter/session", "@/lib/newsletter/store", "@/lib/newsletter/sms-services", "@/lib/scheduled-jobs",
 ]);
 const hook = registerHooks({
   resolve(id, context, next) {
@@ -60,7 +67,7 @@ const origin = "https://staff.example.test";
 const actor = { organizationId: crypto.randomUUID(), userId: "editor" };
 test.beforeEach(() => {
   Object.assign(state, {
-    flowRuns: [], flowFailure: null,
+    flowRuns: [], flowFailure: null, wakes: [], jobs: [], processed: 0,
     session: { status: 200, actor }, identity: null, calls: [], deferred: [], runs: 0, smsRuns: 0, smsFailure: null, failure: null,
   });
 });
@@ -166,8 +173,10 @@ test("only successful approval and resume schedule queue work after the response
   assert.deepEqual(state.calls.slice(-2), [["approve", actor, approval], ["control", actor, { id, action: "resume" }]]);
   assert.equal(state.runs, 0);
   assert.equal(state.deferred.length, 2);
+  assert.deepEqual(state.wakes, [0, 0, 0], "accepted operations wake the crons before responding; the rejected one does not");
   for (const callback of state.deferred) await callback();
   assert.equal(state.runs, 2);
+  assert.deepEqual(state.wakes, [0, 0, 0, 1, 2], "the crons are woken again after each immediate run");
 });
 
 test("cron requires a configured bearer secret and reports queue failures without details", async (t) => {
@@ -190,9 +199,14 @@ test("cron requires a configured bearer secret and reports queue failures withou
   assert.equal(response.status, 204);
   assert.match(response.headers.get("cache-control"), /no-store/);
   assert.equal(state.runs, 1);
+  state.processed = 8;
+  assert.equal((await call("Bearer " + secret)).status, 204);
+  assert.deepEqual(state.jobs, [["newsletter", false], ["newsletter", true]], "a queue with a backlog keeps the job awake");
+  Object.assign(state, { processed: 0, runs: 1, smsRuns: 1, flowRuns: ["fixture-org"] });
   state.failure = new Error("private provider detail");
   const failed = await call("Bearer " + secret);
   assert.equal(failed.status, 503);
+  assert.deepEqual(state.jobs.at(-1), ["newsletter", true], "a failed queue is retried on the next pass");
   assert.equal(await failed.text(), "");
   assert.equal(state.smsRuns, 2);
   state.failure = null;

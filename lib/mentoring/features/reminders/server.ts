@@ -63,7 +63,10 @@ export async function rebuildParticipantReminders(client: PoolClient, organizati
         reference_at=CASE WHEN reminder_jobs.state IN ('pending','blocked','cancelled') THEN EXCLUDED.reference_at ELSE reminder_jobs.reference_at END,
         state=CASE WHEN reminder_jobs.state IN ('pending','blocked','cancelled') THEN EXCLUDED.state ELSE reminder_jobs.state END,
         reason=CASE WHEN reminder_jobs.state IN ('pending','blocked','cancelled') THEN EXCLUDED.reason ELSE reminder_jobs.reason END,
-        last_evaluated_by=EXCLUDED.last_evaluated_by,last_evaluated_operation_id=EXCLUDED.last_evaluated_operation_id,updated_at=EXCLUDED.updated_at`,
+        last_evaluated_by=EXCLUDED.last_evaluated_by,last_evaluated_operation_id=EXCLUDED.last_evaluated_operation_id,updated_at=EXCLUDED.updated_at
+      WHERE EXCLUDED.last_evaluated_operation_id IS NOT NULL OR (reminder_jobs.state IN ('pending','blocked','cancelled')
+        AND (reminder_jobs.generation,reminder_jobs.scheduled_at,reminder_jobs.reference_at,reminder_jobs.state,reminder_jobs.reason)
+          IS DISTINCT FROM (EXCLUDED.generation,EXCLUDED.scheduled_at,EXCLUDED.reference_at,EXCLUDED.state,EXCLUDED.reason))`,
     [organizationId, participantId, recipient.id, occurrence.kind, occurrence.occurrenceKey, occurrence.generation, occurrence.scheduledAt, occurrence.referenceAt, reason ? "blocked" : "pending", reason, actorId, operationId, now]);
   }
   // In-flight, accepted, delivered, and uncertain attempts retain their evidence.

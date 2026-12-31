@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { dispatchStaffOnboardingEmails } from "../../../../../lib/mentoring/server/staff-onboarding";
 import { staffOnboardingSender } from "../../../../../lib/mentoring/server/staff-onboarding-email";
+import { runWhenDue } from "../../../../../lib/scheduled-jobs";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -24,8 +25,10 @@ export async function GET(request: Request) {
   const send = staffOnboardingSender();
   if (!send) return new Response(null, { status: 503, headers });
   try {
-    await dispatchStaffOnboardingEmails(send);
-    return new Response(null, { status: 204, headers });
+    return await runWhenDue("staff-onboarding", async () => {
+      const claimed = await dispatchStaffOnboardingEmails(send);
+      return { response: new Response(null, { status: 204, headers }), busy: claimed > 0 };
+    });
   } catch {
     console.error("Staff onboarding email queue could not be processed.");
     return new Response(null, { status: 503, headers });

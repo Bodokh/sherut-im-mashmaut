@@ -41,5 +41,5 @@ export const sms = createSms({
 
 export async function runSmsQueue() {
   // Allow for a ten-second timeout on every live call within the 120s route.
-  await sms.processQueue(ORGANIZATION_ID, smsProvider.mode === "local" ? 100 : 8);
+  return sms.processQueue(ORGANIZATION_ID, smsProvider.mode === "local" ? 100 : 8);
 }

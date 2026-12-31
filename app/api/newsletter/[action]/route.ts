@@ -11,6 +11,7 @@ import { ORGANIZATION_ID } from "@/lib/mentoring/server/db";
 import { audience } from "@/lib/newsletter/services";
 import { provider, sendConfirmation } from "@/lib/newsletter/provider";
 import { SITE_ORIGIN } from "@/lib/site-origin";
+import { wakeScheduledJobs } from "@/lib/scheduled-jobs";
 
 export const maxDuration = 30;
 
@@ -72,6 +73,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
       const rateKey = trustedProxy ? ipAddress(request) ?? "unknown" : "local";
       if (action === "register") {
         await forms.register(ORGANIZATION_ID, body.value, rateKey);
+        await wakeScheduledJobs();
         return result(200);
       }
       const { email, language, formId } = signup.parse(body.value);
@@ -79,6 +81,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
       const pending = await audience.requestSignup(ORGANIZATION_ID,
         { email, language, source: formId ? "form:" + formId.toLowerCase() : "website-footer" }, rateKey);
       if (pending) {
+        await wakeScheduledJobs(); // A new contact can start an automation.
         const url = new URL(request.url);
         const local = provider.mode === "local" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
         const site = provider.mode === "local" ? process.env.NEWSLETTER_PUBLIC_ORIGIN || (local ? url.origin : SITE_ORIGIN) : SITE_ORIGIN;
@@ -94,7 +97,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
     }
     if (action === "confirm" || action === "unsubscribe") {
       const { token } = tokenInput.parse(body.value);
-      return result(await audience[action](ORGANIZATION_ID, token) ? 200 : 410);
+      const changed = await audience[action](ORGANIZATION_ID, token);
+      if (changed) await wakeScheduledJobs();
+      return result(changed ? 200 : 410);
     }
     return result(404);
   } catch (error) {

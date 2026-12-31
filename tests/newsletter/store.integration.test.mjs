@@ -307,4 +307,8 @@ test("newsletter PostgreSQL integration", { skip: !bin, timeout: 90_000 }, async
     const { verifyStaffJourneys } = await import("./journeys.fixture.mjs");
     await verifyStaffJourneys(pool);
   });
+  await t.test("scheduled jobs find their next due work", async () => {
+    const { verifyNextDue } = await import("./scheduled-jobs.fixture.mjs");
+    await verifyNextDue(pool);
+  });
 });

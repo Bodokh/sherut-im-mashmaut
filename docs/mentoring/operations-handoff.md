@@ -89,6 +89,12 @@ The deployed follow-up adds a CEO-only composer to the reminders page after migr
 
 Automatic reminders keep staff mobiles as their destination. The mentee phone may appear in the body only when that recipient has current access to the participant; the claim checks scope and timed grants immediately before preparing the message. See the [follow-up rollout](sms-production-2026-11-09.md#staff-message-and-reminder-phone-update) for the source, migration and live-proof boundary.
 
+### Idle scheduled jobs
+
+Any query keeps the Neon database awake, and billed, for five more minutes. On Vercel each cron in `vercel.json` therefore skips the database until its next work is due, or until the next half hour, whichever comes first (`lib/scheduled-jobs.ts`). A skipped pass returns 204; for reminders and staff messages, 200 means the pass ran. While SMS sending is switched off, those two report 503 `delivery_blocked` once per half hour and 204 in between. The idle marks live in the Vercel Runtime Cache. If the cache is unavailable, every pass runs.
+
+Code that saves work for a cron must call `wakeScheduledJobs()` after the commit. Work added any other way, such as a manual SQL change, can wait up to 30 minutes. To pick it up sooner, save any change in the staff workspace.
+
 ## Incident handoff
 
 - Capture exact case, build/environment, time and operation/job reference with the named lead; omit credentials/cookies/narratives.

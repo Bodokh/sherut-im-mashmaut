@@ -84,6 +84,7 @@ test("the command route schedules transfer email dispatch after a new request_pa
     if (specifier.endsWith("/staff-onboarding")) return { dispatchStaffOnboardingEmails: async () => undefined };
     if (specifier.endsWith("/staff-onboarding-email")) return { staffOnboardingSender: () => null };
     if (specifier.endsWith("/staff-messages/dispatcher")) return { runStaffSmsDispatcher: async () => undefined };
+    if (specifier.endsWith("/scheduled-jobs")) return { wakeScheduledJobs: async () => undefined };
     if (specifier.endsWith("/transfers/email")) {
       return {
         transferRequestEmailSender: () => "mock-sender",

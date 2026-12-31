@@ -82,12 +82,13 @@ async function dispatchClaim(send: StaffOnboardingSender, claim: Claim): Promise
   });
 }
 
-/** Claim after membership commit. A lease recovers interrupted workers within the provider's idempotency window. */
-export async function dispatchStaffOnboardingEmails(send: StaffOnboardingSender, staffId?: string): Promise<void> {
+/** Claim after membership commit. A lease recovers interrupted workers within the provider's idempotency window. Returns the number of claims. */
+export async function dispatchStaffOnboardingEmails(send: StaffOnboardingSender, staffId?: string): Promise<number> {
   const limit = staffId ? 1 : scheduledBatchSize;
   for (let index = 0; index < limit; index += 1) {
     const claim = await claimNext(staffId);
-    if (!claim) return;
+    if (!claim) return index;
     if (claim.status === "queued") await dispatchClaim(send, claim);
   }
+  return limit;
 }

@@ -154,6 +154,7 @@ test("the command route schedules a committed new SMS batch after responding, ne
   let verified = { userId: "sms-admin", verifiedEmail: null };
   const scheduled = [];
   const dispatched = [];
+  let wakes = 0;
   const route = compileRoute("../../../app/api/mentoring/commands/route.ts", (specifier) => {
     if (specifier === "next/server") return { after: (run) => scheduled.push(run) };
     if (specifier.endsWith("/auth")) return { getVerifiedIdentity: async () => verified };
@@ -164,6 +165,7 @@ test("the command route schedules a committed new SMS batch after responding, ne
     if (specifier.endsWith("/staff-onboarding-email")) return { staffOnboardingSender: () => assert.fail("not an invite") };
     if (specifier.endsWith("/transfers/email")) return { dispatchTransferRequestEmails: () => assert.fail("not a transfer"), transferRequestEmailSender: () => assert.fail("not a transfer") };
     if (specifier.endsWith("/staff-messages/dispatcher")) return { runStaffSmsDispatcher: async (options) => dispatched.push(options) };
+    if (specifier.endsWith("/scheduled-jobs")) return { wakeScheduledJobs: async () => { wakes += 1; } };
     throw new Error(`Unexpected dependency ${specifier}`);
   });
   const request = (account = "sms-admin") => new Request("https://example.test/api/mentoring/commands", { method: "POST", headers: { origin: "https://example.test", "content-type": "application/json", "X-Mentoring-Account": account }, body: JSON.stringify(value) });
@@ -180,6 +182,7 @@ test("the command route schedules a committed new SMS batch after responding, ne
   verified = null;
   assert.equal((await route.POST(request())).status, 401);
   assert.equal(calls, 3);
+  assert.equal(wakes, 2, "only accepted commands wake the scheduled jobs");
   assert.deepEqual(scheduled, []);
 });
 

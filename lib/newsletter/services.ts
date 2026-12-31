@@ -25,14 +25,16 @@ const delivery = {
 export const campaigns = createCampaigns({ ...delivery, canUseContactRules });
 export const emailOnlyCampaigns = createCampaigns({ ...delivery, canUseContactRules: noContactRules });
 
-export async function runNewsletterQueue() {
+/** Returns how many events and recipients were processed. */
+export async function runNewsletterQueue(): Promise<number> {
   try {
-    await events.reconcile(ORGANIZATION_ID);
-    if (provider.mode === "disabled") return;
+    const reconciled = await events.reconcile(ORGANIZATION_ID);
+    if (provider.mode === "disabled") return reconciled;
     const result = await campaigns.dispatch(ORGANIZATION_ID, 100);
     if (result.failed || result.unknown || result.queued) {
       console.warn("Newsletter dispatch requires review", result);
     }
+    return Object.values(result).reduce((total, count) => total + count, reconciled);
   } catch {
     console.error("Newsletter worker failed");
     throw new Error("Newsletter worker failed");

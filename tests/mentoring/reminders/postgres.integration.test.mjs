@@ -94,6 +94,25 @@ test("durable reminder claims honor current contact/account scope and retain tru
     await pause(id);
   });
 
+  await t.test("a scan leaves unchanged reminders untouched and still applies real changes", async () => {
+    const id = await fixture();
+    const read = async () => (await database.query("SELECT id,xmin::text AS version,state,reason,scheduled_at,updated_at FROM mentoring.reminder_jobs WHERE organization_id=$1 AND participant_id=$2 ORDER BY id", [organizationId, id])).rows;
+    const scan = (transport, operationId = null) => transaction((client) => rebuildParticipantReminders(client, organizationId, id, ceo.id, operationId, new Date(Date.parse(now) + 1_000).toISOString(), transport));
+    const before = await read();
+    assert.ok(before.length > 0 && before.some((job) => job.state === "pending"));
+    await scan(accepted);
+    assert.deepEqual(await read(), before);
+    await scan(null);
+    const blocked = await read();
+    assert.ok(blocked.filter((job) => job.state !== "cancelled").every((job) => job.state === "blocked" && job.reason === "missing_sms_provider"));
+    await scan(accepted);
+    assert.deepEqual((await read()).map((job) => job.state), before.map((job) => job.state));
+    const settled = await read();
+    await scan(accepted, randomUUID());
+    assert.ok((await read()).every((job, index) => job.version !== settled[index].version), "a staff operation is always recorded");
+    await pause(id);
+  });
+
   await t.test("two dispatchers claim exactly one attempt and acceptance differs from delivery", async () => {
     const id = await fixture();
     const queued = await job(id);

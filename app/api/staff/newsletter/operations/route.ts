@@ -11,6 +11,7 @@ import { forms } from "@/lib/newsletter/forms";
 import { mentoringAudiences } from "@/lib/newsletter/mentoring-audiences";
 import { newsletterSession } from "@/lib/newsletter/session";
 import { listDraftPage, NewsletterAccessError, type NewsletterActor } from "@/lib/newsletter/store";
+import { wakeScheduledJobs } from "@/lib/scheduled-jobs";
 
 export const maxDuration = 120;
 const envelope = z.strictObject({ operation: z.string().max(48), input: z.record(z.string(), z.unknown()) });
@@ -95,6 +96,15 @@ async function perform(actor: NewsletterActor, {operation,input}: z.infer<typeof
   }
 }
 
+function runAfterResponse(...queues: (() => Promise<number>)[]) {
+  after(async () => {
+    const results = await Promise.allSettled(queues.map(run => run()));
+    // A cron that overlapped this run may have found its rows locked and gone idle.
+    await wakeScheduledJobs();
+    if (results.some(result => result.status === "rejected")) throw new Error("Campaign worker failed");
+  });
+}
+
 export async function POST(request:Request) {
   const failure = newsletterFailure(request);
   try {
@@ -106,15 +116,12 @@ export async function POST(request:Request) {
     if (!body.ok) return failure(failureStatus(body), body.error.code === "forbidden" ? "externalRequest" : "invalidRequest");
     const command = envelope.parse(body.value);
     const data = await perform(session.actor,command);
-    if (command.operation === "projects.approve") {
-      after(async () => {
-        const results = await Promise.allSettled([runNewsletterQueue(), runSmsQueue()]);
-        if (results.some(result => result.status === "rejected")) throw new Error("Campaign worker failed");
-      });
-    }
-    if (command.operation === "sms.approve" || command.operation === "flowSmsApprove") after(runSmsQueue);
+    // Reads wake the jobs too: the database is already awake while staff work here.
+    await wakeScheduledJobs();
+    if (command.operation === "projects.approve") runAfterResponse(runNewsletterQueue, runSmsQueue);
+    if (command.operation === "sms.approve" || command.operation === "flowSmsApprove") runAfterResponse(runSmsQueue);
     if (command.operation === "campaign.approve" || (command.operation === "campaign.control" && command.input.action === "resume")) {
-      after(runNewsletterQueue);
+      runAfterResponse(runNewsletterQueue);
     }
     return Response.json({data:data ?? null},{headers:privateHeaders});
   } catch (error) {

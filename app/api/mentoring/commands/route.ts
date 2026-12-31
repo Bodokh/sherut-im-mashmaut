@@ -8,6 +8,7 @@ import { staffOnboardingSender } from "@/lib/mentoring/server/staff-onboarding-e
 import { dispatchTransferRequestEmails, transferRequestEmailSender } from "@/lib/mentoring/features/transfers/email";
 import { runStaffSmsDispatcher } from "@/lib/mentoring/features/staff-messages/dispatcher";
 import { ORGANIZATION_ID } from "@/lib/mentoring/server/db";
+import { wakeScheduledJobs } from "@/lib/scheduled-jobs";
 
 export const maxDuration = 60;
 
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
     // normalization; executeCommand validates all new operations itself.
     const result = await executeCommand(identity.userId, identity.verifiedEmail, body.value, identity.passwordEnabled);
     if (!result.ok) return privateFailure(result);
+    await wakeScheduledJobs();
 
     const command = body.value;
     const dispatchOnboarding = command && typeof command === "object" && "type" in command

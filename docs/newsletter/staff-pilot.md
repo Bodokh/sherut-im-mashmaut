@@ -187,7 +187,7 @@ For a provider feedback check, isolate [Resend's test addresses](https://resend.
 
 | Signal | Expected behavior and response |
 | --- | --- |
-| Worker | Check for a scheduled `GET /api/internal/newsletter` every minute. A successful pass returns 204 even when delivery is disabled. Check scheduler history for missing runs, 401 for a missing or mismatched bearer secret, and 503 for worker failure. The route requests 120 seconds of runtime. A manual authorized request can send real mail. |
+| Worker | Check for a scheduled `GET /api/internal/newsletter` every minute. A successful pass returns 204 even when delivery is disabled. On Vercel, a pass with nothing due also returns 204 without touching the database; see [idle scheduled jobs](../mentoring/operations-handoff.md#idle-scheduled-jobs). Check scheduler history for missing runs, 401 for a missing or mismatched bearer secret, and 503 for worker failure. The route requests 120 seconds of runtime. A manual authorized request can send real mail. |
 | Webhook | `POST /api/newsletter/webhook` returns 204 for processed and unrelated events. Correlate a seed report with the provider message. Check 401 for signing failures, 413 for payloads above 256 KiB and repeated 503 for configuration or reconciliation failures. |
 | Confirmation | `POST /api/newsletter/subscribe` deliberately hides membership and can return 200 even when delivery fails. Check the operator inbox and watch for `Newsletter confirmation delivery failed.` |
 | Staff MCP | Discovery should return 200 and advertise the exact resource and issuer. A 404 on discovery together with 503 on the MCP route indicates missing configuration. For 403, check the origin, draft scope and active user grant in the target database. |

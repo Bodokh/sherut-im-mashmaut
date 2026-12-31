@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { StaffProfile } from "../../contracts";
+import { runWhenDue } from "../../../scheduled-jobs";
 import { ORGANIZATION_ID, withTransaction } from "../../server/db";
 import { staffFromRow } from "../../server/repository";
 import { runDispatcher } from "./dispatcher";
@@ -166,8 +167,13 @@ export function createScheduledReminderHandler(options: ScheduledHandlerOptions)
       if (new URL(request.url).search) return stateResponse("invalid_request", 400);
       const actorId = options.actorId();
       if (!actorId || !REMINDER_ACTOR_ID_PATTERN.test(actorId)) return stateResponse("not_configured", 503);
-      const result = publicResult(await (options.run ?? runScheduledReminders)(actorId));
-      return Response.json(result, { status: result.state === "completed" ? 200 : 503, headers: PRIVATE_HEADERS });
+      return await runWhenDue("reminders", async () => {
+        const result = publicResult(await (options.run ?? runScheduledReminders)(actorId));
+        return {
+          response: Response.json(result, { status: result.state === "completed" ? 200 : 503, headers: PRIVATE_HEADERS }),
+          busy: result.state === "scan_incomplete" || result.considered > 0,
+        };
+      });
     } catch {
       // Database/provider/configuration errors can contain credentials or PII.
       return stateResponse("unavailable", 503);
