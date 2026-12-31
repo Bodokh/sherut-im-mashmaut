@@ -213,7 +213,11 @@ export function applyOptimisticCommand(snapshot: WorkspaceSnapshot, operation: O
   if (!actor.active || !canTargetStaff(snapshot, command)) return snapshot;
   if (command.type === "create_staff") {
     if (actor.role === "mentor" || (actor.role === "coordinator" && (command.fields.role !== "mentor" || command.fields.coordinatorId !== actor.id)) || current.staff.some((entry) => entry.id === command.operationId)) return snapshot;
-    const staff: StaffProfile = { ...command.fields, id: command.operationId, organizationId: actor.organizationId, authUserId: "", active: accepted, version: 1, smsMuted: false, localPending: !accepted };
+    const staff: StaffProfile = {
+      ...command.fields, id: command.operationId, organizationId: actor.organizationId,
+      authUserId: "", active: accepted, version: 1, smsMuted: false, localPending: !accepted,
+      ...(accepted ? { onboardingEmailStatus: "queued" } : {}),
+    };
     return { ...current, staff: [...current.staff, staff] };
   }
   if (command.type === "resend_staff_invite") {

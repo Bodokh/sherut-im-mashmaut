@@ -26,6 +26,8 @@ test("staff onboarding cron requires its exact secret and rejects HEAD without d
   }
   assert.equal(HEAD().status, 405);
   const authorized = new Request(endpoint, { headers: { authorization: "Bearer synthetic_test_cron_secret" } });
+  assert.equal((await GET(authorized)).status, 503, "A missing rollout flag must surface in cron monitoring.");
+  process.env.MENTORING_STAFF_ONBOARDING_EMAIL_ENABLED = "false";
   assert.equal((await GET(authorized)).status, 204);
   process.env.MENTORING_STAFF_ONBOARDING_EMAIL_ENABLED = "true";
   delete process.env.RESEND_API_KEY;

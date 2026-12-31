@@ -2,10 +2,9 @@ import "server-only";
 
 import { emailButton, emailColors, emailPanel, emailParagraph, renderBrandedEmail } from "../../email/brand";
 import { ORGANIZATION_EMAIL_FROM } from "../../organization-email";
+import { STAFF_LOGIN_URL as LOGIN_URL, STAFF_SIGNUP_URL as SIGNUP_URL } from "../staff-invites";
 import type { StaffOnboardingSender } from "./staff-onboarding";
 
-const LOGIN_URL = "https://staff.imashmaut.co.il/login";
-const SIGNUP_URL = "https://staff.imashmaut.co.il/signup";
 const SUBJECT = "הזמנה לצוות הליווי | שירות עם משמעות";
 const WELCOME = "אושרה הצטרפותך לצוות הליווי של שירות עם משמעות.";
 const SETUP = "כדי להתחיל, יש לפתוח חשבון עם כתובת הדוא״ל שאליה נשלחה ההזמנה, לבחור סיסמה ולאמת את הכתובת באמצעות הקוד שיישלח אליה.";

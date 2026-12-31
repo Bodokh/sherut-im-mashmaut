@@ -135,6 +135,23 @@ test("staff onboarding queues and dispatches accepted membership commands", { sk
     assert.equal((await emailJob(command.operationId)).attempt_count, 0);
   });
 
+  await t.test("a paused invitation gets one first attempt when sending resumes", async () => {
+    const { operationId: staffId } = await createMember();
+    await database.query("UPDATE mentoring.staff_onboarding_emails SET requested_at=clock_timestamp()-interval '30 days' WHERE organization_id=$1 AND staff_id=$2", [organizationId, staffId]);
+    const sent = [];
+    const send = async (job) => {
+      sent.push(job.staffId);
+      return { status: "accepted", providerId: "resumed-email-id" };
+    };
+    await dispatchStaffOnboardingEmails(send, staffId);
+    await dispatchStaffOnboardingEmails(send, staffId);
+    assert.deepEqual(sent, [staffId]);
+    const job = await emailJob(staffId);
+    assert.equal(job.attempt_count, 1);
+    assert.equal(job.status, "accepted");
+    assert.equal(job.provider_id, "resumed-email-id");
+  });
+
   await t.test("concurrent dispatch claims once and persists provider acceptance", async () => {
     const command = await createMember();
     const sent = [];

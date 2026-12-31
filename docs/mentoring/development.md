@@ -92,7 +92,9 @@ Team management can resend an invitation to an active approved staff member. Whe
 
 Apply migrations `007` and `008` through the mentoring migration runner before deploying the application. Configure `RESEND_API_KEY` for the existing sender `notifications@imashmaut.co.il`, a server-only `CRON_SECRET` for the scheduled endpoint, and `MENTORING_STAFF_ONBOARDING_EMAIL_ENABLED=true` where sending is authorized. The Vercel schedule processes the queue every five minutes and a successful Add Staff or resend request triggers an immediate attempt after commit. The queue survives deployments and retains a provider acceptance ID. Team shows provider acceptance separately from account activation. Resend acceptance does not verify inbox delivery.
 
-Use a controlled recipient to verify the email, password setup, verified staff access, and password recovery before enabling live sending. Existing memberships receive an email only after an authorized resend. If the sending flag is disabled, accepted email requests still queue. Review pending requests before enabling sending.
+Use a controlled recipient to verify the email, password setup, verified staff access, and password recovery before enabling live sending. Existing memberships receive an email only after an authorized resend. Set the flag to `false` to pause explicitly. An absent or invalid flag returns 503 to the authenticated cron so a configuration error is visible. Requests still queue while paused. Review pending requests before enabling sending. The 23-hour retry window starts at the first attempt, so enabling sending also releases older unattempted requests. Verify each batch of up to five requests against its attempt counts and provider IDs.
+
+If the email has not arrived, managers can copy the signup or login link in Team and share it with the approved staff member. The link contains no credentials. Account setup still requires the approved address.
 
 ### Google sign-in
 

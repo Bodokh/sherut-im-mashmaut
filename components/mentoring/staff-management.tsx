@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, Info, Mail, Pencil, ShieldCheck, UserRoundCheck, UserRoundMinus, UserRoundPlus, Users, WifiOff } from "lucide-react";
+import { CheckCircle2, Copy, Info, Mail, Pencil, ShieldCheck, UserRoundCheck, UserRoundMinus, UserRoundPlus, Users, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/staff/ui/alert";
 import { Badge } from "@/components/staff/ui/badge";
@@ -21,7 +21,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/staff/ui/toggle-group
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/staff/ui/tooltip";
 import type { ApiFailure, CommandSuccess, StaffProfile } from "@/lib/mentoring/contracts";
 import { canManageStaffAccount } from "@/lib/mentoring/domain";
-import { canSendStaffInvite } from "@/lib/mentoring/staff-invites";
+import { canSendStaffInvite, STAFF_LOGIN_URL, STAFF_SIGNUP_URL } from "@/lib/mentoring/staff-invites";
 import { useWorkspace } from "@/lib/mentoring/workspace-client";
 import { cn } from "@/lib/mentoring/ui-utils";
 import { DraftStatus, useFormDraft } from "./form-draft";
@@ -32,8 +32,8 @@ import { DepartmentHeads } from "./department-heads";
 
 const onboardingEmailLabels = {
   queued: "הדוא״ל ממתין לשליחה",
-  accepted: "ספק הדוא״ל קיבל את ההודעה",
-  failed: "לא התקבל אישור לשליחת הדוא״ל",
+  accepted: "ספק הדוא״ל קיבל את ההודעה. אין אישור מסירה",
+  failed: "שליחת הדוא״ל לא הושלמה",
 };
 
 function StaffOnboardingStatus({ member }: { member: StaffProfile }) {
@@ -41,7 +41,7 @@ function StaffOnboardingStatus({ member }: { member: StaffProfile }) {
   const label = member.localInvitePending ? "בקשת השליחה ממתינה לסנכרון" : status && onboardingEmailLabels[status];
   if (!label) return null;
 
-  return <div className="flex flex-col items-start gap-1 text-xs">
+  return <div className="flex max-w-full flex-col items-start gap-1 text-xs whitespace-normal">
     <Badge className="h-auto min-h-5 max-w-full text-start whitespace-normal" variant={status === "failed" && !member.localInvitePending ? "destructive" : "outline"}>{label}</Badge>
     <p className="text-muted-foreground">{member.authUserId ? "החשבון הופעל" : "החשבון ממתין להגדרה"}</p>
   </div>;
@@ -139,7 +139,7 @@ function StaffPreapprovalForm({ onClose, onBusyChange }: { onClose: () => void; 
   }
   if (draft.recovered) return <RecoveredStaffSave result={draft.recovered} clear={draft.clear} onClose={onClose}><dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 text-sm"><dt>שם</dt><dd>{values.displayName}</dd><dt>כתובת דוא״ל</dt><dd dir="ltr" className="break-all">{values.email}</dd><dt>תפקיד מבוקש</dt><dd>{roleLabels[effectiveRole]}</dd></dl></RecoveredStaffSave>;
   return <form onSubmit={save} noValidate className="flex flex-col gap-5">
-    <Alert><ShieldCheck aria-hidden="true" /><AlertTitle>הזמנה להגדרת החשבון</AlertTitle><AlertDescription>לאחר אישור החברות, המערכת תשלח לכתובת הדוא״ל קישור להגדרת סיסמה אישית ולכניסה הראשונה.</AlertDescription></Alert>
+    <Alert><ShieldCheck aria-hidden="true" /><AlertTitle>הזמנה להגדרת החשבון</AlertTitle><AlertDescription>לאחר אישור החברות, ההזמנה להגדרת סיסמה תיכנס לתור השליחה. אם הדוא״ל לא הגיע, אפשר להעתיק קישור להרשמה מרשימת הצוות ולשתף אותו ישירות.</AlertDescription></Alert>
     <OfflineNotice /><ActionError message={failure?.message ?? null} />
     <fieldset disabled={busy || !draft.hydrated} className="min-w-0 border-0 p-0"><FieldGroup>
       <Field data-invalid={invalidField === "displayName" || undefined}><FieldLabel htmlFor={`${formId}-name`}>שם מלא</FieldLabel><Input id={`${formId}-name`} value={values.displayName} onChange={(event) => update("displayName", event.target.value)} maxLength={200} autoComplete="name" required aria-invalid={invalidField === "displayName" || undefined} aria-describedby={invalidField === "displayName" ? `${formId}-displayName-error` : undefined} /><FieldFailure failure={failure} field="displayName" formId={formId} /></Field>
@@ -282,7 +282,7 @@ function StaffInviteForm({ member, onClose, onBusyChange }: { member: StaffProfi
 
   return <form onSubmit={send} className="flex flex-col gap-5">
     <div className="text-sm leading-relaxed">
-      <p>{member.authUserId ? "קישור לכניסה לחשבון הקיים יישלח לכתובת המאושרת." : "הזמנה להגדרת סיסמה ולכניסה הראשונה תישלח לכתובת המאושרת."}</p>
+      <p>{member.authUserId ? "קישור לכניסה לחשבון הקיים יתווסף לתור השליחה לכתובת המאושרת." : "הזמנה להגדרת סיסמה ולכניסה הראשונה תתווסף לתור השליחה לכתובת המאושרת."}</p>
       <bdi dir="ltr" className="block break-all font-medium">{member.email}</bdi>
     </div>
     {unavailable && <ActionError message="פרטי חבר/ת הצוות או ההרשאות השתנו. יש לפתוח את הפעולה מחדש מרשימת הצוות." />}
@@ -299,6 +299,7 @@ function StaffInviteForm({ member, onClose, onBusyChange }: { member: StaffProfi
 export function StaffManagement() {
   const { snapshot, isOnline, refresh } = useWorkspace();
   const [target, setTarget] = useState<{ id: string; mode: "edit" | "access" | "invite" } | null>(null);
+  const [manualLinkId, setManualLinkId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const hasQueuedInvitations = snapshot?.staff.some((member) => member.onboardingEmailStatus === "queued" || member.localInvitePending);
   useEffect(() => {
@@ -321,11 +322,32 @@ export function StaffManagement() {
   function inviteControl(member: StaffProfile) {
     if (!canSendStaffInvite(actor, member)) return null;
     const label = staffInviteActionLabel(member);
-    return <Button type="button" size="sm" variant="outline" className="h-auto min-h-11 max-w-full self-start whitespace-normal md:min-h-8"
-      aria-label={`${label} עבור ${member.displayName}`} disabled={!isOnline || staffInvitePending(member)}
-      onClick={() => setTarget({ id: member.id, mode: "invite" })}>
-      <Mail data-icon="inline-start" />{label}
-    </Button>;
+    const link = member.authUserId ? STAFF_LOGIN_URL : STAFF_SIGNUP_URL;
+    const copyLabel = member.authUserId ? "העתקת קישור כניסה" : "העתקת קישור להרשמה";
+    async function copyLink() {
+      try {
+        await navigator.clipboard.writeText(link);
+        setManualLinkId(null);
+        toast.success("הקישור הועתק. יש להשתמש בכתובת הדוא״ל שאושרה לצוות.");
+      } catch {
+        setManualLinkId(member.id);
+      }
+    }
+    return <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal">
+      <Button type="button" size="sm" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal md:min-h-8"
+        aria-label={`${label} עבור ${member.displayName}`} disabled={!isOnline || staffInvitePending(member)}
+        onClick={() => setTarget({ id: member.id, mode: "invite" })}>
+        <Mail data-icon="inline-start" />{label}
+      </Button>
+      <Button type="button" size="xs" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal px-0 md:min-h-8"
+        aria-label={`${copyLabel} עבור ${member.displayName}`} onClick={copyLink}>
+        <Copy aria-hidden="true" />{copyLabel}
+      </Button>
+      {manualLinkId === member.id && <p role="status" className="min-w-0 text-xs">
+        אפשר להעתיק ידנית ולהשתמש בכתובת הדוא״ל שאושרה לצוות.
+        <bdi dir="ltr" className="block break-all select-all">{link}</bdi>
+      </p>}
+    </div>;
   }
   function controls(member: StaffProfile) {
     if (!isCeo || !canManageStaffAccount(actor, member)) return null;
@@ -333,7 +355,7 @@ export function StaffManagement() {
     return <div className="flex flex-wrap items-center gap-2"><Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon" aria-label="עריכת פרטים" onClick={() => setTarget({ id: member.id, mode: "edit" })} />}><Pencil aria-hidden="true" /></TooltipTrigger><TooltipContent>עריכת פרטי הצוות</TooltipContent></Tooltip>{member.id !== actor.id && !member.departmentHead && <Button variant="outline" onClick={() => setTarget({ id: member.id, mode: "access" })}>{member.active ? <UserRoundMinus data-icon="inline-start" /> : <UserRoundCheck data-icon="inline-start" />}{member.active ? "ביטול גישה" : "הפעלת גישה"}</Button>}</div>;
   }
   function accessStatus(member: StaffProfile, pendingLabel: string) {
-    const awaitingSetup = member.onboardingEmailStatus && !member.authUserId;
+    const awaitingSetup = member.email && !member.authUserId;
     return <div className="flex min-w-0 max-w-full flex-col items-start gap-2"><div className="flex min-w-0 max-w-full items-center gap-1"><Badge className="h-auto min-h-5 max-w-full whitespace-normal" variant={member.active ? "secondary" : "outline"}>{isPendingStaffPreapproval(member) ? pendingLabel : member.active ? awaitingSetup ? "גישה מאושרת" : "גישה פעילה" : "ללא גישה"}</Badge>{isCeo && member.id === actor.id && <Tooltip><TooltipTrigger render={<Button type="button" variant="ghost" size="icon" aria-label="אין אפשרות לבטל את הגישה של החשבון שלך" />}><Info aria-hidden="true" /></TooltipTrigger><TooltipContent>אין אפשרות לבטל את הגישה של החשבון שלך</TooltipContent></Tooltip>}</div>{member.localPending && !isPendingStaffPreapproval(member) && <Badge className="h-auto min-h-5 max-w-full whitespace-normal" variant="outline">עדכון ממתין לאישור</Badge>}</div>;
   }
   return <TooltipProvider><div className="flex min-w-0 flex-col gap-4">
@@ -343,8 +365,8 @@ export function StaffManagement() {
     <Card className="min-w-0 max-w-full"><CardHeader><CardTitle>{actor.role === "coordinator" ? "הצוות שלי" : "צוות הליווי"}</CardTitle><CardDescription>{activeCount} עם גישה מאושרת · {inactiveCount} ללא גישה{pendingCount > 0 ? ` · ${pendingCount} בקשות חברות ממתינות לאישור` : ""}</CardDescription><CardAction>{canCreate ? <AddStaffDialog /> : <Badge variant="secondary">{visibleStaff.length} בצוות</Badge>}</CardAction></CardHeader>
       <CardContent className="min-w-0 max-w-full">{visibleStaff.length === 0 ? <Empty><EmptyHeader><EmptyMedia variant="icon"><Users aria-hidden="true" /></EmptyMedia><EmptyTitle>אין צוות להצגה</EmptyTitle><EmptyDescription>{canCreate ? "אפשר לאשר חברות חדשה בצוות באמצעות הכפתור למעלה." : "רשימת הצוות תוצג לאחר הגדרת חשבונות הצוות."}</EmptyDescription></EmptyHeader></Empty> : <>
         <div className="hidden min-w-0 max-w-full md:block">
-          <Table className={cn("table-fixed", isCeo ? "min-w-[60rem]" : "min-w-[44rem]")} aria-label="צוות הליווי">
-            <colgroup><col /><col className="w-24" /><col /><col /><col className="w-36" />{isCeo && <col className="w-48" />}</colgroup>
+          <Table className={cn("table-fixed", isCeo ? "min-w-[64rem]" : "min-w-[48rem]")} aria-label="צוות הליווי">
+            <colgroup><col /><col className="w-24" /><col /><col /><col className="w-52" />{isCeo && <col className="w-48" />}</colgroup>
             <TableHeader><TableRow><TableHead scope="col">שם</TableHead><TableHead scope="col">תפקיד</TableHead><TableHead scope="col">פרטי קשר</TableHead><TableHead scope="col">רכז/ת אחראי/ת</TableHead><TableHead scope="col">גישה</TableHead>{isCeo && <TableHead scope="col">ניהול צוות</TableHead>}</TableRow></TableHeader>
             <TableBody>{visibleStaff.map((member) => <TableRow key={member.id}>
               <TableCell className="whitespace-normal"><div className="flex min-w-0 flex-col gap-1"><span className="font-medium [overflow-wrap:anywhere]">{member.displayName}</span>{member.departmentHead && <span className="text-xs text-muted-foreground">{staffRoleLabel(member)}</span>}{member.id === actor.id && <span className="text-xs text-muted-foreground">החשבון שלך</span>}</div></TableCell>

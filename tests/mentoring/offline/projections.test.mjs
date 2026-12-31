@@ -37,8 +37,12 @@ test("offline staff creation is an inactive display identity and acceptance keep
   assert.equal(staff.active, false);
   assert.equal(staff.authUserId, "");
   assert.equal(staff.localPending, true);
+  assert.equal(staff.onboardingEmailStatus, undefined);
   assert.equal(pending.actor, snapshot.actor);
-  assert.equal(apply(snapshot, command, true).staff.find((entry) => entry.id === "new-staff").active, true);
+  const accepted = apply(snapshot, command, true).staff.find((entry) => entry.id === "new-staff");
+  assert.equal(accepted.active, true);
+  assert.equal(accepted.authUserId, "");
+  assert.equal(accepted.onboardingEmailStatus, "queued");
   assert.equal(snapshot.staff.length, 2);
 });
 
